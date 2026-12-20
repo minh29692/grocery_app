@@ -295,6 +295,11 @@ def run_tests():
         )
         assert tab_bottom_gap <= 1, f"Tab bar not flush with bottom of screen (gap={tab_bottom_gap}px)"
 
+        walmart_collapsed = cdp.evaluate(
+            "document.querySelector('.store-section[data-store=\"Walmart\"]').classList.contains('is-collapsed')"
+        )
+        assert not walmart_collapsed, "Walmart section should stay open even when empty"
+
         shot1 = cdp.screenshot("01-empty-current-list.png")
         print(f"[PASS] 1. Empty initial Current List -> {shot1.relative_to(ROOT_DIR)}")
 

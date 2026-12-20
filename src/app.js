@@ -12,7 +12,8 @@ import {
   normalizeName,
 } from './storage.js';
 
-const APP_VERSION = 'v1.0.6';
+const APP_VERSION = 'v1.0.7';
+const ALWAYS_OPEN_STORES = new Set(['Walmart']);
 
 let state = loadState();
 let activeTab = 'current'; // 'current' | 'history'
@@ -50,6 +51,9 @@ function getItemsByStore(store) {
 }
 
 function isStoreExpanded(store, itemCount) {
+  if (ALWAYS_OPEN_STORES.has(store)) {
+    return true;
+  }
   if (itemCount === 0) {
     return temporarilyExpanded.has(store);
   }
@@ -150,10 +154,10 @@ function commitInlineAdd(store, inputEl, { keepFocus = false } = {}) {
     return true;
   }
 
-  // Empty input: if store has no items, collapse back to muted gray
+  // Empty input: if store has no items, collapse back to muted gray (except always-open stores)
   if (!keepFocus) {
     inputEl.dataset.committed = 'true';
-    if (getItemsByStore(store).length === 0) {
+    if (!ALWAYS_OPEN_STORES.has(store) && getItemsByStore(store).length === 0) {
       temporarilyExpanded.delete(store);
       renderCurrentList();
     }
@@ -298,6 +302,11 @@ function renderCurrentList() {
     header.appendChild(createChevronSVG());
 
     header.addEventListener('click', () => {
+      if (ALWAYS_OPEN_STORES.has(store)) {
+        focusInlineAdd(store);
+        return;
+      }
+
       if (isEmpty) {
         if (temporarilyExpanded.has(store)) {
           temporarilyExpanded.delete(store);
