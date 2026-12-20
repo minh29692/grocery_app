@@ -107,6 +107,11 @@ input {
   color: var(--text-muted);
 }
 
+.store-count {
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
 .store-chevron {
   width: 16px;
   height: 16px;

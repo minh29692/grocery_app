@@ -370,6 +370,15 @@ function renderCurrentList() {
     title.className = 'store-title';
     title.textContent = store;
 
+    // Count only items still to buy (crossed-out ones in their grace period don't count).
+    const remaining = items.filter((item) => !item.completedAt).length;
+    if (remaining > 0) {
+      const count = document.createElement('span');
+      count.className = 'store-count';
+      count.textContent = ` (${remaining})`;
+      title.appendChild(count);
+    }
+
     header.appendChild(title);
     header.appendChild(createChevronSVG());
 

@@ -366,6 +366,13 @@ def run_tests():
         assert recency_hints.get("Milk 2%") == "5d ago", f"Expected 5d ago, got {recency_hints}"
         assert recency_hints.get("Paper Towels") == "18d ago", f"Expected 18d ago, got {recency_hints}"
 
+        section_titles = cdp.evaluate(
+            "Array.from(document.querySelectorAll('.store-section .store-title')).map(el => el.textContent)"
+        )
+        assert section_titles[:4] == ["Walmart (2)", "Home Depot (1)", "T&T (1)", "Costco (2)"], \
+            f"Unexpected section counts: {section_titles}"
+        assert "Amazon" in section_titles, f"Empty sections should have no count: {section_titles}"
+
         shot2 = cdp.screenshot("02-current-list-populated.png")
         print(f"[PASS] 2. Populated Current List (24h strikethrough + 30d hints) -> {shot2.relative_to(ROOT_DIR)}")
 
