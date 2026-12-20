@@ -4,7 +4,7 @@ A lightweight, offline-first Progressive Web App (PWA) for managing everyday sho
 
 ## Features
 
-- **Two-Tab Layout**
+- **Two Views** (switched with a floating bottom-right button, iOS Reminders style)
   - **Current List**: Organize items to buy, grouped by store, with direct inline item entry, offline autocomplete from history, a 24-hour crossed-out grace period when purchased, and subtle `Xd ago` hints for items bought in the last 30 days.
   - **History**: Review previously purchased items and quickly re-add staples.
 - **Store Sections**

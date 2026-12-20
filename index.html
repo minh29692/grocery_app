@@ -59,41 +59,23 @@
       <button id="autocomplete-done" class="autocomplete-done" type="button">Done</button>
     </div>
 
-    <!-- Bottom 2-Tab Navigation Bar -->
-    <nav id="tab-bar" class="tab-bar" role="tablist" aria-label="Primary navigation">
-      <button
-        id="tab-current"
-        class="tab-button active"
-        type="button"
-        role="tab"
-        aria-selected="true"
-        aria-controls="view-current"
-      >
-        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <circle cx="4.5" cy="7" r="2" stroke="currentColor" stroke-width="1.75" />
-          <path d="M9.5 7H20.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
-          <circle cx="4.5" cy="12" r="2" stroke="currentColor" stroke-width="1.75" />
-          <path d="M9.5 12H20.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
-          <circle cx="4.5" cy="17" r="2" stroke="currentColor" stroke-width="1.75" />
-          <path d="M9.5 17H20.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
-        </svg>
-        <span class="tab-label">Current List</span>
-      </button>
-      <button
-        id="tab-history"
-        class="tab-button"
-        type="button"
-        role="tab"
-        aria-selected="false"
-        aria-controls="view-history"
-      >
-        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.75" />
-          <path d="M12 7.5V12.25L15.25 14" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-        <span class="tab-label">History</span>
-      </button>
-    </nav>
+    <!-- Floating view toggle (iOS Reminders-style round button, bottom right) -->
+    <button id="view-toggle" class="fab" type="button" aria-label="Show purchase history">
+      <!-- Shown on Current List: go to History -->
+      <svg class="fab-icon fab-icon-history" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2" />
+        <path d="M12 7.5V12.25L15.25 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <!-- Shown on History: back to Current List -->
+      <svg class="fab-icon fab-icon-list" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="4.5" cy="7" r="1.6" fill="currentColor" />
+        <path d="M9 7H20" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        <circle cx="4.5" cy="12" r="1.6" fill="currentColor" />
+        <path d="M9 12H20" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        <circle cx="4.5" cy="17" r="1.6" fill="currentColor" />
+        <path d="M9 17H20" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      </svg>
+    </button>
   </div>
 
   <script type="module" src="./src/app.js"></script>

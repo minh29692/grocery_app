@@ -290,10 +290,17 @@ def run_tests():
         bg = cdp.evaluate("getComputedStyle(document.body).backgroundColor")
         assert bg == "rgb(0, 0, 0)", f"Expected pure black background, got {bg}"
 
-        tab_bottom_gap = cdp.evaluate(
-            "Math.abs(document.getElementById('tab-bar').getBoundingClientRect().bottom - window.innerHeight)"
+        fab = cdp.evaluate(
+            """
+            (() => {
+              const r = document.getElementById('view-toggle').getBoundingClientRect();
+              return { right: window.innerWidth - r.right, bottom: window.innerHeight - r.bottom, w: r.width, h: r.height,
+                       radius: getComputedStyle(document.getElementById('view-toggle')).borderRadius };
+            })()
+            """
         )
-        assert tab_bottom_gap <= 1, f"Tab bar not flush with bottom of screen (gap={tab_bottom_gap}px)"
+        assert fab["w"] == fab["h"] == 52 and fab["radius"] == "50%", f"Floating toggle should be a 52px circle: {fab}"
+        assert 15 <= fab["right"] <= 25 and 15 <= fab["bottom"] <= 25, f"Floating toggle should sit bottom-right: {fab}"
 
         walmart_collapsed = cdp.evaluate(
             "document.querySelector('.store-section[data-store=\"Walmart\"]').classList.contains('is-collapsed')"
@@ -392,6 +399,11 @@ def run_tests():
         )
         time.sleep(0.25)
 
+        fab_hidden = cdp.evaluate(
+            "document.body.classList.contains('is-editing') && getComputedStyle(document.getElementById('view-toggle')).pointerEvents === 'none'"
+        )
+        assert fab_hidden, "Floating toggle should hide while typing"
+
         suggestions = cdp.evaluate(
             "Array.from(document.querySelectorAll('.suggestion-pill')).map(el => el.textContent)"
         )
@@ -414,14 +426,19 @@ def run_tests():
         # ------------------------------------------------------------------
         # 4. History tab (compact layout + 6-month pruning verification)
         # ------------------------------------------------------------------
-        cdp.evaluate("document.getElementById('tab-history').click()")
-        time.sleep(0.3)
+        cdp.evaluate("document.getElementById('view-toggle').click()")
+        time.sleep(0.7)
 
         history_names = cdp.evaluate(
             "Array.from(document.querySelectorAll('.history-item-name')).map(el => el.textContent)"
         )
         assert "Old Soap (7 months)" not in history_names, "7-month-old history item should be pruned"
         assert "Avocados" in history_names and "Windshield Washer Fluid" in history_names
+
+        fab_visible = cdp.evaluate(
+            "!document.body.classList.contains('is-editing') && getComputedStyle(document.getElementById('view-toggle')).opacity === '1'"
+        )
+        assert fab_visible, "Floating toggle should be visible again after editing ends"
 
         add_btns = cdp.evaluate(
             "Array.from(document.querySelectorAll('.add-pill-btn')).map(el => el.textContent)"
@@ -446,6 +463,19 @@ def run_tests():
 
         shot5 = cdp.screenshot("05-history-filtered.png")
         print(f"[PASS] 5. History tab filtered by store -> {shot5.relative_to(ROOT_DIR)}")
+
+        # Floating toggle switches back to the current list
+        back = cdp.evaluate(
+            """
+            (() => {
+              document.getElementById('view-toggle').click();
+              return !document.getElementById('view-current').classList.contains('hidden')
+                && document.getElementById('view-history').classList.contains('hidden')
+                && !document.body.classList.contains('view-history');
+            })()
+            """
+        )
+        assert back, "Floating toggle should switch back to the current list"
 
         # ------------------------------------------------------------------
         # Console & exception check

@@ -8,7 +8,8 @@
   --text-secondary: #8E8E93;
   --text-muted: #636366;
   --ring-stroke: #636366;
-  --tab-bar-height: 56px;
+  --fab-size: 52px;
+  --fab-margin: 20px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -48,17 +49,8 @@ input {
 }
 
 .app-shell {
-  /* Anchored to the top with a stable full-screen height (set from JS as
-     --app-height) rather than bottom: 0. In iOS standalone PWAs the layout
-     viewport shrinks when the keyboard opens; with bottom: 0 the tab bar would
-     ride up above the keyboard. With a fixed height it stays at the bottom of
-     the screen and the keyboard simply covers it, like a native app. */
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 100vh;
-  height: var(--app-height, 100lvh);
+  inset: 0;
   max-width: 640px;
   margin: 0 auto;
   display: flex;
@@ -73,7 +65,8 @@ input {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   padding-top: calc(var(--safe-top) + 4px);
-  padding-bottom: 64px;
+  /* Leave room so the last rows can scroll clear of the floating button */
+  padding-bottom: calc(var(--fab-size) + var(--fab-margin) * 2 + var(--safe-bottom));
 }
 
 /* ===========================
@@ -301,7 +294,7 @@ input {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: calc(var(--tab-bar-height) + var(--safe-bottom));
+  bottom: var(--safe-bottom);
   z-index: 40;
   max-width: 640px;
   margin: 0 auto;
@@ -555,48 +548,55 @@ input {
 }
 
 /* ===========================
-   Bottom 2-Tab Navigation Bar
+   Floating View Toggle (iOS Reminders-style round button)
    =========================== */
 
-.tab-bar {
-  flex-shrink: 0;
-  width: 100%;
+.fab {
+  position: fixed;
+  right: max(var(--fab-margin), calc((100vw - 640px) / 2 + var(--fab-margin)));
+  bottom: calc(var(--fab-margin) + var(--safe-bottom));
   z-index: 30;
-  height: calc(var(--tab-bar-height) + var(--safe-bottom));
-  padding-bottom: var(--safe-bottom);
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  background-color: rgba(18, 18, 20, 0.96);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border-top: 1px solid var(--divider);
-}
-
-.tab-button {
-  display: flex;
-  flex-direction: column;
+  width: var(--fab-size);
+  height: var(--fab-size);
+  padding: 0;
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  border-radius: 50%;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  background: transparent;
-  border: none;
-  color: var(--text-secondary);
-  cursor: pointer;
-  padding: 6px 0;
-  transition: color 0.15s ease;
-}
-
-.tab-button.active {
   color: var(--accent);
+  background-color: rgba(44, 44, 46, 0.78);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  /* Fade back in only after the keyboard has mostly slid away */
+  transition: opacity 0.2s ease 0.3s, transform 0.2s ease 0.3s;
 }
 
-.tab-icon {
-  width: 23px;
-  height: 23px;
+.fab:active {
+  transform: scale(0.92);
+  transition-delay: 0s;
 }
 
-.tab-label {
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.01em;
+.fab-icon {
+  width: 26px;
+  height: 26px;
+}
+
+.fab-icon-list,
+body.view-history .fab-icon-history {
+  display: none;
+}
+
+body.view-history .fab-icon-list {
+  display: block;
+}
+
+/* Hide while typing so the button never rides up on top of the keyboard */
+body.is-editing .fab {
+  opacity: 0;
+  transform: scale(0.85);
+  pointer-events: none;
+  transition-delay: 0s;
 }

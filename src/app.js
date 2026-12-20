@@ -31,9 +31,7 @@ let activeInlineInput = null;
 // DOM references
 const viewCurrent = document.getElementById('view-current');
 const viewHistory = document.getElementById('view-history');
-const tabBar = document.getElementById('tab-bar');
-const tabCurrent = document.getElementById('tab-current');
-const tabHistory = document.getElementById('tab-history');
+const viewToggle = document.getElementById('view-toggle');
 const historySearch = document.getElementById('history-search');
 const historySearchClear = document.getElementById('history-search-clear');
 const historyFilters = document.getElementById('history-filters');
@@ -232,19 +230,17 @@ function isEditableElement(el) {
   );
 }
 
-// --- Stable app height (iOS standalone PWA keyboard fix) -------------------
+// --- Keyboard / viewport tracking -----------------------------------------
 // On iOS standalone PWAs the layout viewport (window.innerHeight, 100dvh)
-// shrinks when the keyboard opens — and sometimes stays shrunk after it closes.
-// We pin the app shell to the largest full-screen height seen for the current
-// orientation so the tab bar stays at the physical bottom of the screen, under
-// the keyboard, instead of riding up on top of it.
+// shrinks when the keyboard opens, so keyboard detection compares against the
+// largest full-screen height seen for the current orientation instead.
 const isTouchDevice = window.matchMedia('(pointer: coarse)').matches;
 const appShell = document.getElementById('app');
 const mainContent = document.getElementById('main-content');
 let stableHeight = window.innerHeight;
 let stableWidth = window.innerWidth;
 
-function updateAppHeight() {
+function updateStableHeight() {
   const w = window.innerWidth;
   const h = window.innerHeight;
   if (!isTouchDevice || w !== stableWidth) {
@@ -254,14 +250,16 @@ function updateAppHeight() {
   } else if (h > stableHeight) {
     stableHeight = h;
   }
-  // Never shrink on touch devices for the same width: a smaller height there
-  // is the keyboard (or the iOS stuck-viewport bug), not a real resize.
-  document.documentElement.style.setProperty('--app-height', `${stableHeight}px`);
 }
 
 function isKeyboardOpen() {
   const vv = window.visualViewport;
   return Boolean(vv && stableHeight - vv.height > 80);
+}
+
+// Hide the floating toggle while typing so it never rides up on the keyboard.
+function syncEditingState() {
+  document.body.classList.toggle('is-editing', isEditableElement(document.activeElement));
 }
 
 // Force WebKit to re-measure the viewport if it stays shrunk after the keyboard
@@ -276,42 +274,22 @@ function healViewport() {
   if (mainContent) mainContent.scrollTop = scrollTop;
 }
 
-function syncTabBarPosition() {
-  if (!tabBar) return;
-  const vv = window.visualViewport;
-  const isEditing = isEditableElement(document.activeElement);
-
-  if (isEditing && vv && isKeyboardOpen()) {
-    // Tab bar normally sits under the keyboard already. If iOS pans the visual
-    // viewport down to reveal a low input, push the bar down by the overlap so
-    // it never peeks out above the keyboard.
-    const overlap = Math.ceil(vv.offsetTop + vv.height - tabBar.offsetTop);
-    tabBar.style.transform = overlap > 0 ? `translate3d(0, ${overlap}px, 0)` : '';
-    return;
-  }
-
-  if (tabBar.style.transform) {
-    tabBar.style.transform = '';
-  }
-
-  // Clear any leftover visual-viewport pan once editing ends.
-  if (!isEditing && (window.scrollY > 0 || (vv && vv.offsetTop > 0))) {
-    window.scrollTo(0, 0);
-  }
-}
-
-function schedulePositionAutocompleteBar() {
+function scheduleViewportSync() {
   if (autocompleteRafId !== null) return;
   autocompleteRafId = requestAnimationFrame(() => {
     autocompleteRafId = null;
-    updateAppHeight();
-    syncTabBarPosition();
+    updateStableHeight();
+    syncEditingState();
+    // Clear any leftover visual-viewport pan once editing ends.
+    const vv = window.visualViewport;
+    if (!isEditableElement(document.activeElement) && (window.scrollY > 0 || (vv && vv.offsetTop > 0))) {
+      window.scrollTo(0, 0);
+    }
     positionAutocompleteBar();
   });
 }
 
 function positionAutocompleteBar() {
-  syncTabBarPosition();
   if (autocompleteBar.classList.contains('hidden')) return;
   if (window.visualViewport && isKeyboardOpen()) {
     const vv = window.visualViewport;
@@ -323,7 +301,7 @@ function positionAutocompleteBar() {
     return;
   }
   autocompleteBar.style.top = 'auto';
-  autocompleteBar.style.bottom = 'calc(var(--tab-bar-height) + var(--safe-bottom))';
+  autocompleteBar.style.bottom = 'var(--safe-bottom)';
   autocompleteBar.style.transform = 'none';
 }
 
@@ -540,6 +518,9 @@ function renderCurrentList() {
     section.appendChild(list);
     viewCurrent.appendChild(section);
   }
+  // A focused input removed by this re-render never fires focusout, so re-check
+  // the editing state (keeps the floating toggle from staying hidden).
+  scheduleViewportSync();
 }
 
 function renderHistoryFilters() {
@@ -667,21 +648,20 @@ function switchTab(nextTab) {
   viewCurrent.classList.toggle('hidden', !isCurrent);
   viewHistory.classList.toggle('hidden', isCurrent);
 
-  tabCurrent.classList.toggle('active', isCurrent);
-  tabCurrent.setAttribute('aria-selected', String(isCurrent));
-  tabHistory.classList.toggle('active', !isCurrent);
-  tabHistory.setAttribute('aria-selected', String(!isCurrent));
+  document.body.classList.toggle('view-history', !isCurrent);
+  viewToggle.setAttribute('aria-label', isCurrent ? 'Show purchase history' : 'Show current list');
+  mainContent.scrollTop = 0;
 
   if (isCurrent) {
     renderCurrentList();
   } else {
     renderHistory();
   }
+  scheduleViewportSync();
 }
 
 // Wire up global controls
-tabCurrent.addEventListener('click', () => switchTab('current'));
-tabHistory.addEventListener('click', () => switchTab('history'));
+viewToggle.addEventListener('click', () => switchTab(activeTab === 'current' ? 'history' : 'current'));
 
 autocompleteDoneBtn.addEventListener('pointerdown', (e) => {
   e.preventDefault();
@@ -709,17 +689,21 @@ historySearchClear.addEventListener('click', () => {
   historySearch.focus();
 });
 
-updateAppHeight();
+updateStableHeight();
+syncEditingState();
 if (window.visualViewport) {
-  window.visualViewport.addEventListener('resize', schedulePositionAutocompleteBar);
-  window.visualViewport.addEventListener('scroll', schedulePositionAutocompleteBar);
+  window.visualViewport.addEventListener('resize', scheduleViewportSync);
+  window.visualViewport.addEventListener('scroll', scheduleViewportSync);
 }
-window.addEventListener('resize', schedulePositionAutocompleteBar);
-window.addEventListener('orientationchange', () => setTimeout(schedulePositionAutocompleteBar, 300));
-window.addEventListener('scroll', schedulePositionAutocompleteBar, { passive: true });
-document.addEventListener('focusin', schedulePositionAutocompleteBar);
+window.addEventListener('resize', scheduleViewportSync);
+window.addEventListener('orientationchange', () => setTimeout(scheduleViewportSync, 300));
+window.addEventListener('scroll', scheduleViewportSync, { passive: true });
+document.addEventListener('focusin', () => {
+  syncEditingState(); // hide the floating toggle immediately, before the keyboard animates in
+  scheduleViewportSync();
+});
 document.addEventListener('focusout', () => {
-  schedulePositionAutocompleteBar();
+  scheduleViewportSync();
   // After the keyboard has finished closing, undo any stuck viewport shrink.
   setTimeout(healViewport, 400);
 });
