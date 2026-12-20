@@ -575,11 +575,13 @@ input {
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   cursor: pointer;
-  transition: transform 0.15s ease;
+  /* Fade back in only after the keyboard has mostly slid away */
+  transition: opacity 0.2s ease 0.3s, transform 0.2s ease 0.3s;
 }
 
 .fab:active {
   transform: scale(0.92);
+  transition-delay: 0s;
 }
 
 .fab-icon {
@@ -594,4 +596,12 @@ body.view-history .fab-icon-history {
 
 body.view-history .fab-icon-list {
   display: block;
+}
+
+/* Hide while typing so the button never rides up on top of the keyboard */
+body.is-editing .fab {
+  opacity: 0;
+  transform: scale(0.85);
+  pointer-events: none;
+  transition-delay: 0s;
 }
