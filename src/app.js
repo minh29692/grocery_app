@@ -220,17 +220,33 @@ function hideAutocompleteBar(expectedInput = null) {
   autocompleteSuggestionsEl.innerHTML = '';
 }
 
+let autocompleteRafId = null;
+
+function schedulePositionAutocompleteBar() {
+  if (autocompleteRafId !== null) return;
+  autocompleteRafId = requestAnimationFrame(() => {
+    autocompleteRafId = null;
+    positionAutocompleteBar();
+  });
+}
+
 function positionAutocompleteBar() {
   if (autocompleteBar.classList.contains('hidden')) return;
   if (window.visualViewport) {
     const vv = window.visualViewport;
-    const keyboardHeight = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-    if (keyboardHeight > 80) {
-      autocompleteBar.style.bottom = `${keyboardHeight}px`;
+    const keyboardOpen = window.innerHeight - vv.height > 80;
+    if (keyboardOpen) {
+      const barHeight = autocompleteBar.offsetHeight || 44;
+      const y = Math.max(0, Math.round(vv.offsetTop + vv.height - barHeight));
+      autocompleteBar.style.top = '0px';
+      autocompleteBar.style.bottom = 'auto';
+      autocompleteBar.style.transform = `translate3d(0, ${y}px, 0)`;
       return;
     }
   }
+  autocompleteBar.style.top = 'auto';
   autocompleteBar.style.bottom = 'calc(var(--tab-bar-height) + var(--safe-bottom))';
+  autocompleteBar.style.transform = 'none';
 }
 
 function startInlineEditItem(item, rowEl) {
@@ -616,9 +632,10 @@ historySearchClear.addEventListener('click', () => {
 });
 
 if (window.visualViewport) {
-  window.visualViewport.addEventListener('resize', positionAutocompleteBar);
-  window.visualViewport.addEventListener('scroll', positionAutocompleteBar);
+  window.visualViewport.addEventListener('resize', schedulePositionAutocompleteBar);
+  window.visualViewport.addEventListener('scroll', schedulePositionAutocompleteBar);
 }
+window.addEventListener('scroll', schedulePositionAutocompleteBar, { passive: true });
 
 // Re-prune 24h completed items & 6-month history when returning to app
 document.addEventListener('visibilitychange', () => {
