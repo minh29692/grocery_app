@@ -249,46 +249,27 @@ export function getAutocompleteSuggestions(query, store, history, limit = 5) {
   return ranked.slice(0, limit);
 }
 
-export function groupHistoryByPeriod(history, nowMs = Date.now()) {
-  const now = new Date(nowMs);
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const weekCutoff = startOfToday - 6 * DAY_MS;
+// One section per date with a purchase, newest first, labelled like "Sun, Dec 20"
+// (year appended when it isn't the current year).
+export function groupHistoryByDay(history, nowMs = Date.now()) {
+  const currentYear = new Date(nowMs).getFullYear();
 
-  const currentMonth = now.getMonth();
-  const currentYear = now.getFullYear();
-  const prevMonthDate = new Date(currentYear, currentMonth - 1, 1);
-  const prevMonth = prevMonthDate.getMonth();
-  const prevMonthYear = prevMonthDate.getFullYear();
+  const sorted = history
+    .map((entry) => ({ entry, ts: Date.parse(entry.purchasedAt) }))
+    .filter(({ ts }) => Number.isFinite(ts))
+    .sort((a, b) => b.ts - a.ts);
 
   const groups = new Map();
-
-  for (const entry of history) {
-    const ts = Date.parse(entry.purchasedAt);
-    if (!Number.isFinite(ts)) continue;
+  for (const { entry, ts } of sorted) {
     const date = new Date(ts);
-
-    let label;
-    if (ts >= weekCutoff) {
-      label = 'This Week';
-    } else if (date.getMonth() === currentMonth && date.getFullYear() === currentYear) {
-      label = 'Earlier This Month';
-    } else if (date.getMonth() === prevMonth && date.getFullYear() === prevMonthYear) {
-      label = 'Last Month';
-    } else {
-      label = date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    const dayKey = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+    if (!groups.has(dayKey)) {
+      const opts = { weekday: 'short', month: 'short', day: 'numeric' };
+      if (date.getFullYear() !== currentYear) opts.year = 'numeric';
+      groups.set(dayKey, { label: date.toLocaleDateString('en-US', opts), items: [] });
     }
-
-    if (!groups.has(label)) {
-      groups.set(label, []);
-    }
-    groups.get(label).push(entry);
+    groups.get(dayKey).items.push(entry);
   }
 
-  return Array.from(groups.entries()).map(([label, items]) => ({ label, items }));
-}
-
-export function formatShortDate(isoString) {
-  const ts = Date.parse(isoString);
-  if (!Number.isFinite(ts)) return '';
-  return new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return Array.from(groups.values());
 }

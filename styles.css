@@ -494,48 +494,51 @@ input {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 11px 0;
+  padding: 10px 0;
   border-bottom: 1px solid var(--divider);
 }
 
+/* Single line: "Eggs - Costco", truncated with an ellipsis if too long */
 .history-item-info {
   flex: 1;
   min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 16px;
 }
 
 .history-item-name {
-  font-size: 16px;
   font-weight: 500;
   color: var(--text-primary);
-  word-break: break-word;
 }
 
-.history-item-meta {
-  font-size: 13px;
+.history-item-store {
   color: var(--text-secondary);
-  margin-top: 2px;
 }
 
-.add-pill-btn {
+.add-icon-btn {
   flex-shrink: 0;
-  padding: 6px 14px;
-  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: -4px -5px -4px 0;
+  padding: 0;
   border: none;
-  background-color: var(--accent);
-  color: #FFFFFF;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: opacity 0.15s ease, transform 0.1s ease, background-color 0.15s ease;
-}
-
-.add-pill-btn:active {
-  transform: scale(0.95);
-}
-
-.add-pill-btn.is-added {
-  background-color: var(--surface-elevated);
+  background: none;
   color: var(--accent);
+  cursor: pointer;
+  transition: transform 0.1s ease, color 0.15s ease;
+}
+
+.add-icon-btn:active {
+  transform: scale(0.88);
+}
+
+.add-icon-btn.is-added {
+  color: #30D158;
 }
 
 .empty-state {

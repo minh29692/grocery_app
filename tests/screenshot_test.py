@@ -448,12 +448,29 @@ def run_tests():
         assert fab_visible, "Floating toggle should be visible again after editing ends"
 
         add_btns = cdp.evaluate(
-            "Array.from(document.querySelectorAll('.add-pill-btn')).map(el => el.textContent)"
+            "Array.from(document.querySelectorAll('.history-row .add-icon-btn')).map(el => [el.textContent.trim(), !!el.querySelector('svg')])"
         )
-        assert all(text == "+ Add" for text in add_btns), f"Expected all '+ Add', got {add_btns}"
+        assert add_btns and all(text == "" and has_svg for text, has_svg in add_btns), \
+            f"Expected icon-only plus buttons, got {add_btns}"
+
+        group_titles = cdp.evaluate(
+            "Array.from(document.querySelectorAll('.history-group-title')).map(el => el.textContent)"
+        )
+        assert len(group_titles) == len(set(group_titles)) >= 5, f"Expected one section per date, got {group_titles}"
+        assert not any(t in ("This Week", "Last Month", "Earlier This Month") for t in group_titles), group_titles
+
+        row_info = cdp.evaluate(
+            """
+            (() => {
+              const info = document.querySelector('.history-row .history-item-info');
+              return [info.textContent, getComputedStyle(info).whiteSpace];
+            })()
+            """
+        )
+        assert " - " in row_info[0] and row_info[1] == "nowrap", f"Expected single-line 'Name - Store' row, got {row_info}"
 
         shot4 = cdp.screenshot("04-history-tab.png")
-        print(f"[PASS] 4. Compact History tab (6-month pruning + '+ Add' buttons) -> {shot4.relative_to(ROOT_DIR)}")
+        print(f"[PASS] 4. Compact History tab (date sections, single-line rows, plus icons) -> {shot4.relative_to(ROOT_DIR)}")
 
         # ------------------------------------------------------------------
         # 5. History tab filtered by store

@@ -7,8 +7,7 @@ import {
   updateItemNameInState,
   getRecentPurchaseLabel,
   getAutocompleteSuggestions,
-  groupHistoryByPeriod,
-  formatShortDate,
+  groupHistoryByDay,
   normalizeName,
 } from './storage.js';
 
@@ -555,6 +554,11 @@ function renderHistoryFilters() {
   }
 }
 
+const PLUS_ICON_SVG =
+  '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M12 7v10M7 12h10" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>';
+const CHECK_ICON_SVG =
+  '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
 function renderHistoryList() {
   historyListEl.innerHTML = '';
   const q = normalizeName(historyQuery).toLowerCase();
@@ -580,7 +584,7 @@ function renderHistoryList() {
     return;
   }
 
-  const groups = groupHistoryByPeriod(filtered);
+  const groups = groupHistoryByDay(filtered);
   for (const group of groups) {
     const groupEl = document.createElement('div');
     groupEl.className = 'history-group';
@@ -597,35 +601,36 @@ function renderHistoryList() {
       const li = document.createElement('li');
       li.className = 'history-row';
 
+      // Single line: "Eggs - Costco"
       const info = document.createElement('div');
       info.className = 'history-item-info';
 
-      const name = document.createElement('div');
+      const name = document.createElement('span');
       name.className = 'history-item-name';
       name.textContent = entry.name;
 
-      const meta = document.createElement('div');
-      meta.className = 'history-item-meta';
-      meta.textContent = `${entry.store} · ${formatShortDate(entry.purchasedAt)}`;
+      const store = document.createElement('span');
+      store.className = 'history-item-store';
+      store.textContent = ` - ${entry.store}`;
 
       info.appendChild(name);
-      info.appendChild(meta);
+      info.appendChild(store);
 
       const addBtn = document.createElement('button');
       addBtn.type = 'button';
-      addBtn.className = 'add-pill-btn';
-      addBtn.textContent = '+ Add';
+      addBtn.className = 'add-icon-btn';
       addBtn.setAttribute('aria-label', `Add ${entry.name} to ${entry.store}`);
+      addBtn.innerHTML = PLUS_ICON_SVG;
 
       addBtn.addEventListener('click', () => {
         const result = addItemToState(state, entry.store, entry.name);
         state = result.state;
         persist();
         manuallyCollapsed.delete(entry.store);
-        addBtn.textContent = 'Added';
+        addBtn.innerHTML = CHECK_ICON_SVG;
         addBtn.classList.add('is-added');
         setTimeout(() => {
-          addBtn.textContent = '+ Add';
+          addBtn.innerHTML = PLUS_ICON_SVG;
           addBtn.classList.remove('is-added');
         }, 1100);
       });
