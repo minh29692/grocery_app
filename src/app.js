@@ -668,6 +668,6 @@ if ('serviceWorker' in navigator) {
 
 // Initial render
 if (appVersionEl) {
-  appVersionEl.textContent = APP_VERSION;
+  appVersionEl.textContent = `Updated: ${APP_VERSION}`;
 }
 renderCurrentList();
