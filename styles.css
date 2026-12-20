@@ -63,7 +63,7 @@ input {
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding-top: max(10px, var(--safe-top));
+  padding-top: calc(max(10px, var(--safe-top)) + 4px);
   padding-bottom: 64px;
 }
 
@@ -533,6 +533,15 @@ input {
   text-align: center;
   color: var(--text-secondary);
   font-size: 15px;
+}
+
+.app-version {
+  padding: 24px 16px 8px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  user-select: none;
 }
 
 /* ===========================

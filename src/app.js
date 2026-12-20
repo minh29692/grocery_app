@@ -12,6 +12,8 @@ import {
   normalizeName,
 } from './storage.js';
 
+const APP_VERSION = 'v1.0.5';
+
 let state = loadState();
 let activeTab = 'current'; // 'current' | 'history'
 let historyQuery = '';
@@ -34,6 +36,7 @@ const historySearch = document.getElementById('history-search');
 const historySearchClear = document.getElementById('history-search-clear');
 const historyFilters = document.getElementById('history-filters');
 const historyListEl = document.getElementById('history-list');
+const appVersionEl = document.getElementById('app-version');
 const autocompleteBar = document.getElementById('autocomplete-bar');
 const autocompleteSuggestionsEl = document.getElementById('autocomplete-suggestions');
 const autocompleteDoneBtn = document.getElementById('autocomplete-done');
@@ -625,4 +628,7 @@ if ('serviceWorker' in navigator) {
 }
 
 // Initial render
+if (appVersionEl) {
+  appVersionEl.textContent = APP_VERSION;
+}
 renderCurrentList();
