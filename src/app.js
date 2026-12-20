@@ -12,7 +12,7 @@ import {
   normalizeName,
 } from './storage.js';
 
-const APP_VERSION = 'v1.0.7';
+const APP_VERSION = '2026-12-20 14:50';
 const ALWAYS_OPEN_STORES = new Set(['Walmart']);
 
 let state = loadState();

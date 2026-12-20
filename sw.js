@@ -1,4 +1,4 @@
-const CACHE_NAME = 'grocery-pwa-v7';
+const CACHE_NAME = 'grocery-pwa-2026-12-20-1450';
 
 const APP_SHELL_ASSETS = [
   './',

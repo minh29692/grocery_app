@@ -1,0 +1,50 @@
+name: Deploy Grocery List PWA to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare site and stamp commit timestamp version
+        run: |
+          VERSION=$(git show -s --format=%cd --date=format:'%Y-%m-%d %H:%M' HEAD)
+          CACHE_TAG=$(git show -s --format=%cd --date=format:'%Y-%m-%d-%H%M' HEAD)
+          echo "Stamping APP_VERSION=${VERSION} and CACHE_NAME=grocery-pwa-${CACHE_TAG}"
+
+          mkdir -p _site
+          cp index.html styles.css manifest.webmanifest sw.js _site/
+          cp -r src icons _site/
+
+          sed -i "s/const APP_VERSION = '[^']*';/const APP_VERSION = '${VERSION}';/" _site/src/app.js
+          sed -i "s/const CACHE_NAME = '[^']*';/const CACHE_NAME = 'grocery-pwa-${CACHE_TAG}';/" _site/sw.js
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "_site"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
