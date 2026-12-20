@@ -25,9 +25,11 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Prepare site and stamp commit timestamp version
+        env:
+          TZ: America/Toronto
         run: |
-          VERSION=$(git show -s --format=%cd --date=format:'%Y-%m-%d %H:%M' HEAD)
-          CACHE_TAG=$(git show -s --format=%cd --date=format:'%Y-%m-%d-%H%M' HEAD)
+          VERSION=$(git show -s --format=%cd --date=format-local:'%Y-%m-%d %H:%M' HEAD)
+          CACHE_TAG=$(git show -s --format=%cd --date=format-local:'%Y-%m-%d-%H%M' HEAD)
           echo "Stamping APP_VERSION=${VERSION} and CACHE_NAME=grocery-pwa-${CACHE_TAG}"
 
           mkdir -p _site
