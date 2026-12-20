@@ -1,14 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#000000" />
-  <rect x="24" y="24" width="464" height="464" rx="92" fill="#1C1C1E" />
+  <rect width="512" height="512" fill="#1C1C1E" />
   <!-- Row 1 (checked) -->
-  <circle cx="136" cy="168" r="34" fill="#0A84FF" />
-  <path d="M120 168 L131 179 L154 156" fill="none" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
-  <rect x="200" y="156" width="204" height="24" rx="12" fill="#FFFFFF" />
+  <circle cx="136" cy="164" r="34" fill="#0A84FF" />
+  <path d="M120 164 L131 175 L154 152" fill="none" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="200" y="152" width="204" height="24" rx="12" fill="#FFFFFF" />
   <!-- Row 2 -->
-  <circle cx="136" cy="260" r="32" fill="none" stroke="#636366" stroke-width="10" />
-  <rect x="200" y="248" width="176" height="24" rx="12" fill="#8E8E93" />
+  <circle cx="136" cy="256" r="32" fill="none" stroke="#8E8E93" stroke-width="10" />
+  <rect x="200" y="244" width="176" height="24" rx="12" fill="#AEAEB2" />
   <!-- Row 3 (dotted inline add) -->
-  <circle cx="136" cy="352" r="32" fill="none" stroke="#636366" stroke-width="10" stroke-dasharray="10 12" stroke-linecap="round" />
-  <rect x="200" y="340" width="132" height="24" rx="12" fill="#48484A" />
+  <circle cx="136" cy="348" r="32" fill="none" stroke="#636366" stroke-width="10" stroke-dasharray="10 12" stroke-linecap="round" />
+  <rect x="200" y="336" width="132" height="24" rx="12" fill="#636366" />
 </svg>
