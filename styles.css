@@ -24,6 +24,9 @@ html,
 body {
   margin: 0;
   padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
   background-color: var(--bg);
   color: var(--text-primary);
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -31,7 +34,7 @@ body {
   line-height: 1.35;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overscroll-behavior-y: none;
+  overscroll-behavior: none;
 }
 
 button,
@@ -45,17 +48,23 @@ input {
 }
 
 .app-shell {
-  min-height: 100dvh;
+  position: fixed;
+  inset: 0;
   max-width: 640px;
   margin: 0 auto;
+  display: flex;
+  flex-direction: column;
   background-color: var(--bg);
-  position: relative;
+  overflow: hidden;
 }
 
 .main-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding-top: max(10px, var(--safe-top));
-  padding-bottom: calc(var(--tab-bar-height) + var(--safe-bottom) + 64px);
-  min-height: 100dvh;
+  padding-bottom: 64px;
 }
 
 /* ===========================
@@ -181,10 +190,16 @@ input {
 .item-content {
   flex: 1;
   min-width: 0;
+  min-height: 30px;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  cursor: text;
+}
+
+.item-row.is-completed .item-content {
+  cursor: default;
 }
 
 .item-label {
@@ -192,14 +207,12 @@ input {
   font-weight: 400;
   color: var(--text-primary);
   word-break: break-word;
-  cursor: text;
 }
 
 .item-row.is-completed .item-label {
   color: var(--text-secondary);
   text-decoration: line-through;
   text-decoration-color: var(--text-muted);
-  cursor: default;
 }
 
 .item-recency {
@@ -213,6 +226,7 @@ input {
 .item-edit-input {
   flex: 1;
   min-width: 0;
+  min-height: 22px;
   background: transparent;
   border: none;
   outline: none;
@@ -221,6 +235,10 @@ input {
   font-size: 16px;
   color: var(--text-primary);
   caret-color: var(--accent);
+  white-space: pre-wrap;
+  word-break: break-word;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 /* Inline Add Row (Dotted Empty Circle — iOS Reminders style) */
@@ -251,6 +269,7 @@ input {
 .inline-add-input {
   flex: 1;
   min-width: 0;
+  min-height: 24px;
   background: transparent;
   border: none;
   outline: none;
@@ -259,6 +278,10 @@ input {
   font-size: 16px;
   color: var(--text-primary);
   caret-color: var(--accent);
+  white-space: pre-wrap;
+  word-break: break-word;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 /* ===========================
@@ -517,18 +540,14 @@ input {
    =========================== */
 
 .tab-bar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  flex-shrink: 0;
+  width: 100%;
   z-index: 30;
-  max-width: 640px;
-  margin: 0 auto;
   height: calc(var(--tab-bar-height) + var(--safe-bottom));
   padding-bottom: var(--safe-bottom);
   display: grid;
   grid-template-columns: 1fr 1fr;
-  background-color: rgba(18, 18, 20, 0.92);
+  background-color: rgba(18, 18, 20, 0.96);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-top: 1px solid var(--divider);

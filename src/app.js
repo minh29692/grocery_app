@@ -91,21 +91,48 @@ function createCheckSVG() {
   return svg;
 }
 
+function getEditableText(el) {
+  return el ? el.textContent || '' : '';
+}
+
+function setEditableText(el, text) {
+  if (el) el.textContent = text;
+}
+
+function placeCaretAtEnd(el) {
+  el.focus();
+  const selection = window.getSelection();
+  if (!selection) return;
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  range.collapse(false);
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+function handlePlainTextPaste(e) {
+  e.preventDefault();
+  const text = (e.clipboardData || window.clipboardData)
+    .getData('text/plain')
+    .replace(/[\r\n]+/g, ' ');
+  document.execCommand('insertText', false, text);
+}
+
 function focusInlineAdd(store) {
   const input = viewCurrent.querySelector(`.inline-add-input[data-store="${CSS.escape(store)}"]`);
   if (input) {
-    input.focus();
+    placeCaretAtEnd(input);
   }
 }
 
 function commitInlineAdd(store, inputEl, { keepFocus = false } = {}) {
   if (!inputEl || inputEl.dataset.committed === 'true') return false;
-  const raw = inputEl.value;
+  const raw = getEditableText(inputEl);
   const trimmed = normalizeName(raw);
 
   if (trimmed) {
     inputEl.dataset.committed = 'true';
-    inputEl.value = '';
+    setEditableText(inputEl, '');
     const result = addItemToState(state, store, trimmed);
     state = result.state;
     persist();
@@ -138,7 +165,7 @@ function updateAutocompleteBar() {
     return;
   }
 
-  const query = activeInlineInput.value;
+  const query = getEditableText(activeInlineInput);
   const suggestions = getAutocompleteSuggestions(query, activeInlineStore, state.history, 5);
 
   autocompleteSuggestionsEl.innerHTML = '';
@@ -154,7 +181,7 @@ function updateAutocompleteBar() {
       const store = activeInlineStore;
       if (activeInlineInput) {
         activeInlineInput.dataset.committed = 'true';
-        activeInlineInput.value = '';
+        setEditableText(activeInlineInput, '');
       }
       const result = addItemToState(state, store, suggestion.name);
       state = result.state;
@@ -197,24 +224,30 @@ function positionAutocompleteBar() {
 function startInlineEditItem(item, rowEl) {
   if (item.completedAt) return;
   const contentEl = rowEl.querySelector('.item-content');
-  if (!contentEl) return;
+  if (!contentEl || contentEl.querySelector('.item-edit-input')) return;
 
-  const input = document.createElement('input');
-  input.type = 'text';
-  input.className = 'item-edit-input';
-  input.value = item.name;
-  input.setAttribute('aria-label', `Edit ${item.name}`);
+  const editor = document.createElement('div');
+  editor.className = 'item-edit-input';
+  editor.contentEditable = 'true';
+  editor.setAttribute('role', 'textbox');
+  editor.setAttribute('aria-label', `Edit ${item.name}`);
+  editor.setAttribute('autocorrect', 'on');
+  editor.setAttribute('autocapitalize', 'sentences');
+  editor.setAttribute('spellcheck', 'true');
+  editor.setAttribute('enterkeyhint', 'done');
+  editor.textContent = item.name;
 
   let committed = false;
   const finish = () => {
     if (committed) return;
     committed = true;
-    state = updateItemNameInState(state, item.id, input.value);
+    state = updateItemNameInState(state, item.id, getEditableText(editor));
     persist();
     renderCurrentList();
   };
 
-  input.addEventListener('keydown', (e) => {
+  editor.addEventListener('paste', handlePlainTextPaste);
+  editor.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
       finish();
@@ -223,12 +256,11 @@ function startInlineEditItem(item, rowEl) {
       renderCurrentList();
     }
   });
-  input.addEventListener('blur', finish);
+  editor.addEventListener('blur', finish);
 
   contentEl.innerHTML = '';
-  contentEl.appendChild(input);
-  input.focus();
-  input.setSelectionRange(input.value.length, input.value.length);
+  contentEl.appendChild(editor);
+  placeCaretAtEnd(editor);
 }
 
 function renderCurrentList() {
@@ -314,9 +346,6 @@ function renderCurrentList() {
       const label = document.createElement('span');
       label.className = 'item-label';
       label.textContent = item.name;
-      if (!item.completedAt) {
-        label.addEventListener('click', () => startInlineEditItem(item, li));
-      }
       content.appendChild(label);
 
       // Show "Xd ago" next to active items purchased within the last 30 days
@@ -328,6 +357,9 @@ function renderCurrentList() {
           hint.textContent = recency;
           content.appendChild(hint);
         }
+
+        // Clicking anywhere on the row (outside checkbox) edits the item inline
+        content.addEventListener('click', () => startInlineEditItem(item, li));
       }
 
       li.appendChild(checkboxBtn);
@@ -335,7 +367,8 @@ function renderCurrentList() {
       list.appendChild(li);
     }
 
-    // Dotted empty circle inline add row (no placeholder text, iOS Reminders style)
+    // Dotted empty circle inline add row (contenteditable avoids iOS Safari's ^ v ✓ form bar
+    // while enabling native iOS QuickType autocomplete & autocorrect)
     const addLi = document.createElement('li');
     addLi.className = 'inline-add-row';
 
@@ -343,17 +376,22 @@ function renderCurrentList() {
     dotted.className = 'dotted-circle';
     dotted.setAttribute('aria-hidden', 'true');
 
-    const input = document.createElement('input');
-    input.type = 'text';
+    const input = document.createElement('div');
     input.className = 'inline-add-input';
+    input.contentEditable = 'true';
     input.dataset.store = store;
+    input.setAttribute('role', 'textbox');
     input.setAttribute('aria-label', `Add item to ${store}`);
-    input.autocomplete = 'off';
-    input.enterKeyHint = 'done';
+    input.setAttribute('autocorrect', 'on');
+    input.setAttribute('autocapitalize', 'sentences');
+    input.setAttribute('spellcheck', 'true');
+    input.setAttribute('enterkeyhint', 'done');
 
     addLi.addEventListener('click', (e) => {
-      if (e.target !== input) input.focus();
+      if (e.target !== input) placeCaretAtEnd(input);
     });
+
+    input.addEventListener('paste', handlePlainTextPaste);
 
     input.addEventListener('focus', () => {
       activeInlineStore = store;
@@ -370,7 +408,7 @@ function renderCurrentList() {
         e.preventDefault();
         commitInlineAdd(store, input, { keepFocus: true });
       } else if (e.key === 'Escape') {
-        input.value = '';
+        setEditableText(input, '');
         input.blur();
       }
     });

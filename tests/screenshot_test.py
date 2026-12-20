@@ -290,6 +290,11 @@ def run_tests():
         bg = cdp.evaluate("getComputedStyle(document.body).backgroundColor")
         assert bg == "rgb(0, 0, 0)", f"Expected pure black background, got {bg}"
 
+        tab_bottom_gap = cdp.evaluate(
+            "Math.abs(document.getElementById('tab-bar').getBoundingClientRect().bottom - window.innerHeight)"
+        )
+        assert tab_bottom_gap <= 1, f"Tab bar not flush with bottom of screen (gap={tab_bottom_gap}px)"
+
         shot1 = cdp.screenshot("01-empty-current-list.png")
         print(f"[PASS] 1. Empty initial Current List -> {shot1.relative_to(ROOT_DIR)}")
 
@@ -352,6 +357,21 @@ def run_tests():
         shot2 = cdp.screenshot("02-current-list-populated.png")
         print(f"[PASS] 2. Populated Current List (24h strikethrough + 30d hints) -> {shot2.relative_to(ROOT_DIR)}")
 
+        # Verify clicking anywhere on an item row (.item-content) opens inline edit
+        edit_opened = cdp.evaluate(
+            """
+            (() => {
+              const content = document.querySelector('.store-section[data-store="Walmart"] .item-row:not(.is-completed) .item-content');
+              content.click();
+              const editor = content.querySelector('.item-edit-input');
+              const ok = Boolean(editor && editor.isContentEditable && editor.getAttribute('autocorrect') === 'on');
+              if (editor) editor.blur();
+              return ok;
+            })()
+            """
+        )
+        assert edit_opened, "Clicking item row should open contenteditable inline editor with autocorrect=on"
+
         # ------------------------------------------------------------------
         # 3. Inline entry + QuickType autocomplete from history
         # ------------------------------------------------------------------
@@ -360,7 +380,7 @@ def run_tests():
             (() => {
               const input = document.querySelector('.inline-add-input[data-store="Costco"]');
               input.focus();
-              input.value = 'Avo';
+              input.textContent = 'Avo';
               input.dispatchEvent(new Event('input', { bubbles: true }));
             })()
             """
