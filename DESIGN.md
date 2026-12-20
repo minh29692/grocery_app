@@ -24,7 +24,7 @@ Modeled directly after the native iOS Reminders sectioned list ([reference scree
   - **Recent Purchase Hint (`Xd ago`)**: When an item on the Current List matches an entry in `grocery_history` purchased within the **last 30 days**, a subtle muted gray `Xd ago` label (e.g. `5d ago`, `18d ago`) appears right next to the item name to help prevent accidental re-buys.
   - Each open section ends with a **dotted empty circle** (no placeholder text)—tapping it focuses an inline text input right on that line, just like iOS Reminders.
 - **No Quantity Field**: Items are plain text only.
-- **Navigation**: A floating 52px round button at the bottom right (iOS Reminders "+" style, dark glass with a `#0A84FF` icon) toggles between **Current List** (shows a clock icon) and **History** (shows a list icon). It fades out while typing so it never rides up on the keyboard.
+- **Navigation**: A floating 52px round button at the bottom right (iOS Reminders "+" style, dark glass with a `#0A84FF` icon) toggles between **Current List** (shows a clock icon) and **History** (shows a list icon).
 
 ---
 

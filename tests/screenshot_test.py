@@ -406,10 +406,10 @@ def run_tests():
         )
         time.sleep(0.25)
 
-        fab_hidden = cdp.evaluate(
-            "document.body.classList.contains('is-editing') && getComputedStyle(document.getElementById('view-toggle')).pointerEvents === 'none'"
+        fab_shown = cdp.evaluate(
+            "getComputedStyle(document.getElementById('view-toggle')).opacity === '1'"
         )
-        assert fab_hidden, "Floating toggle should hide while typing"
+        assert fab_shown, "Floating toggle should stay visible while typing (no fade logic)"
 
         suggestions = cdp.evaluate(
             "Array.from(document.querySelectorAll('.suggestion-pill')).map(el => el.textContent)"
@@ -443,9 +443,9 @@ def run_tests():
         assert "Avocados" in history_names and "Windshield Washer Fluid" in history_names
 
         fab_visible = cdp.evaluate(
-            "!document.body.classList.contains('is-editing') && getComputedStyle(document.getElementById('view-toggle')).opacity === '1'"
+            "getComputedStyle(document.getElementById('view-toggle')).opacity === '1'"
         )
-        assert fab_visible, "Floating toggle should be visible again after editing ends"
+        assert fab_visible, "Floating toggle should be visible on History"
 
         add_btns = cdp.evaluate(
             "Array.from(document.querySelectorAll('.add-pill-btn')).map(el => el.textContent)"

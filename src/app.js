@@ -257,11 +257,6 @@ function isKeyboardOpen() {
   return Boolean(vv && stableHeight - vv.height > 80);
 }
 
-// Hide the floating toggle while typing so it never rides up on the keyboard.
-function syncEditingState() {
-  document.body.classList.toggle('is-editing', isEditableElement(document.activeElement));
-}
-
 // Force WebKit to re-measure the viewport if it stays shrunk after the keyboard
 // closes (https://dev.to/cederhook/fixing-the-ios-standalone-pwa-keyboard-bug-that-shrinks-your-viewport-for-good-63d)
 function healViewport() {
@@ -279,7 +274,6 @@ function scheduleViewportSync() {
   autocompleteRafId = requestAnimationFrame(() => {
     autocompleteRafId = null;
     updateStableHeight();
-    syncEditingState();
     // Clear any leftover visual-viewport pan once editing ends.
     const vv = window.visualViewport;
     if (!isEditableElement(document.activeElement) && (window.scrollY > 0 || (vv && vv.offsetTop > 0))) {
@@ -699,7 +693,6 @@ historySearchClear.addEventListener('click', () => {
 });
 
 updateStableHeight();
-syncEditingState();
 if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', scheduleViewportSync);
   window.visualViewport.addEventListener('scroll', scheduleViewportSync);
@@ -707,10 +700,7 @@ if (window.visualViewport) {
 window.addEventListener('resize', scheduleViewportSync);
 window.addEventListener('orientationchange', () => setTimeout(scheduleViewportSync, 300));
 window.addEventListener('scroll', scheduleViewportSync, { passive: true });
-document.addEventListener('focusin', () => {
-  syncEditingState(); // hide the floating toggle immediately, before the keyboard animates in
-  scheduleViewportSync();
-});
+document.addEventListener('focusin', scheduleViewportSync);
 document.addEventListener('focusout', () => {
   scheduleViewportSync();
   // After the keyboard has finished closing, undo any stuck viewport shrink.
