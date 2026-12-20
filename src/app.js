@@ -12,7 +12,7 @@ import {
   normalizeName,
 } from './storage.js';
 
-const APP_VERSION = 'v1.0.5';
+const APP_VERSION = 'v1.0.6';
 
 let state = loadState();
 let activeTab = 'current'; // 'current' | 'history'
@@ -172,6 +172,11 @@ function updateAutocompleteBar() {
   const suggestions = getAutocompleteSuggestions(query, activeInlineStore, state.history, 5);
 
   autocompleteSuggestionsEl.innerHTML = '';
+  if (suggestions.length === 0) {
+    autocompleteBar.classList.add('hidden');
+    return;
+  }
+
   for (const suggestion of suggestions) {
     const pill = document.createElement('button');
     pill.type = 'button';
@@ -618,8 +623,16 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-// Register Service Worker for offline PWA support
+// Register Service Worker for offline PWA support and auto-reload on update
 if ('serviceWorker' in navigator) {
+  let refreshing = false;
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || refreshing) return;
+    refreshing = true;
+    window.location.reload();
+  });
+
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {
       // Service worker registration failed (e.g. unsupported context)

@@ -63,7 +63,7 @@ input {
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding-top: calc(max(10px, var(--safe-top)) + 4px);
+  padding-top: calc(var(--safe-top) + 4px);
   padding-bottom: 64px;
 }
 
