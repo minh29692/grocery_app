@@ -490,12 +490,47 @@ input {
 }
 
 .history-row {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid var(--divider);
+}
+
+.history-row.is-deleting {
+  transition: height 0.22s ease, opacity 0.22s ease;
+  opacity: 0;
+  border-bottom-color: transparent;
+}
+
+/* Slides left on swipe to reveal the Delete button underneath */
+.history-row-content {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--divider);
+  padding: 12px 0;
+  background-color: var(--bg);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.history-delete-btn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 84px;
+  border: none;
+  background-color: #FF3B30;
+  color: #FFFFFF;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  visibility: hidden;
+}
+
+.history-row.is-open .history-delete-btn {
+  visibility: visible;
 }
 
 /* Single line: "Eggs - Costco", truncated with an ellipsis if too long */
@@ -515,30 +550,6 @@ input {
 
 .history-item-store {
   color: var(--text-secondary);
-}
-
-.add-icon-btn {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  margin: -4px -5px -4px 0;
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--accent);
-  cursor: pointer;
-  transition: transform 0.1s ease, color 0.15s ease;
-}
-
-.add-icon-btn:active {
-  transform: scale(0.88);
-}
-
-.add-icon-btn.is-added {
-  color: #30D158;
 }
 
 .empty-state {

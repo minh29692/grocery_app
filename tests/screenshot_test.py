@@ -447,11 +447,8 @@ def run_tests():
         )
         assert fab_visible, "Floating toggle should be visible again after editing ends"
 
-        add_btns = cdp.evaluate(
-            "Array.from(document.querySelectorAll('.history-row .add-icon-btn')).map(el => [el.textContent.trim(), !!el.querySelector('svg')])"
-        )
-        assert add_btns and all(text == "" and has_svg for text, has_svg in add_btns), \
-            f"Expected icon-only plus buttons, got {add_btns}"
+        plus_btns = cdp.evaluate("document.querySelectorAll('.history-row .add-icon-btn, .history-row .add-pill-btn').length")
+        assert plus_btns == 0, f"History rows should have no plus button, found {plus_btns}"
 
         group_titles = cdp.evaluate(
             "Array.from(document.querySelectorAll('.history-group-title')).map(el => el.textContent)"
@@ -469,8 +466,51 @@ def run_tests():
         )
         assert " - " in row_info[0] and row_info[1] == "nowrap", f"Expected single-line 'Name - Store' row, got {row_info}"
 
+        # Swipe left on "Jasmine Rice" to reveal Delete (real pointer drag via CDP)
+        rect = cdp.evaluate(
+            """
+            (() => {
+              const row = Array.from(document.querySelectorAll('.history-row'))
+                .find(r => r.querySelector('.history-item-name').textContent === 'Jasmine Rice');
+              const b = row.getBoundingClientRect();
+              return [b.left + b.width * 0.7, b.top + b.height / 2];
+            })()
+            """
+        )
+        sx, sy = rect
+        cdp.send("Input.dispatchMouseEvent", {"type": "mousePressed", "x": sx, "y": sy, "button": "left", "buttons": 1, "clickCount": 1})
+        for step in range(1, 11):
+            cdp.send("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": sx - step * 14, "y": sy, "button": "left", "buttons": 1})
+        cdp.send("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": sx - 140, "y": sy, "button": "left", "buttons": 0, "clickCount": 1})
+        time.sleep(0.4)
+
+        swipe_state = cdp.evaluate(
+            """
+            (() => {
+              const row = document.querySelector('.history-row.is-open');
+              if (!row) return null;
+              return [row.querySelector('.history-item-name').textContent,
+                      row.querySelector('.history-delete-btn').textContent,
+                      getComputedStyle(row.querySelector('.history-delete-btn')).visibility];
+            })()
+            """
+        )
+        assert swipe_state == ["Jasmine Rice", "Delete", "visible"], f"Swipe left should reveal Delete, got {swipe_state}"
+
         shot4 = cdp.screenshot("04-history-tab.png")
-        print(f"[PASS] 4. Compact History tab (date sections, single-line rows, plus icons) -> {shot4.relative_to(ROOT_DIR)}")
+        print(f"[PASS] 4. History tab (date sections, single-line rows, swipe-to-delete) -> {shot4.relative_to(ROOT_DIR)}")
+
+        cdp.evaluate("document.querySelector('.history-row.is-open .history-delete-btn').click()")
+        time.sleep(0.5)
+        after_delete = cdp.evaluate(
+            """
+            [Array.from(document.querySelectorAll('.history-item-name')).map(el => el.textContent),
+             JSON.parse(localStorage.getItem('grocery_history')).map(e => e.name)]
+            """
+        )
+        assert "Jasmine Rice" not in after_delete[0], f"Deleted entry still shown: {after_delete[0]}"
+        assert "Jasmine Rice" not in after_delete[1], f"Deleted entry still stored: {after_delete[1]}"
+        assert "Avocados" in after_delete[0], "Other entries should remain"
 
         # ------------------------------------------------------------------
         # 5. History tab filtered by store

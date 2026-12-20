@@ -47,7 +47,7 @@ Tapping the dotted circle inside any store section activates an inline text curs
 
 ### 3. Purchase History Tab
 
-Maximized for vertical space with no top title, no "Last 6 Months" label, and no footer banner—starting directly with the compact dark search bar and horizontal store filter chips. Displays a flat cardless list with one section per purchase date (e.g. `Sun, Dec 20`, newest first). Each row is a single line, `Eggs - Costco`, with a one-tap blue plus icon (no text) on the right. Entries older than **6 months** are silently pruned in the background.
+Maximized for vertical space with no top title, no "Last 6 Months" label, and no footer banner—starting directly with the compact dark search bar and horizontal store filter chips. Displays a flat cardless list with one section per purchase date (e.g. `Sun, Dec 20`, newest first). Each row is a single line, `Eggs - Costco`. Swipe a row left to reveal a red **Delete** button that removes that history entry (tap elsewhere to close). Entries older than **6 months** are silently pruned in the background.
 
 ![Purchase History Mockup](./assets/history-mockup.jpg)
 

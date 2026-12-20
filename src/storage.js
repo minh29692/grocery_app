@@ -183,6 +183,15 @@ export function updateItemNameInState(state, itemId, rawName) {
   };
 }
 
+export function deleteHistoryEntryFromState(state, entryId) {
+  return {
+    currentList: state.currentList.map((item) =>
+      item.historyEntryId === entryId ? { ...item, historyEntryId: null } : item
+    ),
+    history: state.history.filter((entry) => entry.id !== entryId),
+  };
+}
+
 export function getRecentPurchaseLabel(name, history, excludeHistoryId = null, nowMs = Date.now()) {
   const target = normalizeName(name).toLowerCase();
   if (!target) return null;

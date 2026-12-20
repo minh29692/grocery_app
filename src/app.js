@@ -8,6 +8,7 @@ import {
   getRecentPurchaseLabel,
   getAutocompleteSuggestions,
   groupHistoryByDay,
+  deleteHistoryEntryFromState,
   normalizeName,
 } from './storage.js';
 
@@ -554,12 +555,100 @@ function renderHistoryFilters() {
   }
 }
 
-const PLUS_ICON_SVG =
-  '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M12 7v10M7 12h10" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>';
-const CHECK_ICON_SVG =
-  '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// ---- Swipe-left-to-delete for History rows (iOS style) ----
+const SWIPE_ACTION_WIDTH = 84;
+let openSwipeRow = null;
+
+function setRowOffset(row, x, animate) {
+  const content = row.querySelector('.history-row-content');
+  content.style.transition = animate ? 'transform 0.22s ease' : 'none';
+  content.style.transform = x ? `translate3d(${x}px, 0, 0)` : '';
+  row.classList.toggle('is-open', x < 0);
+}
+
+function closeOpenSwipeRow() {
+  if (openSwipeRow) {
+    setRowOffset(openSwipeRow, 0, true);
+    openSwipeRow = null;
+  }
+}
+
+function attachSwipeToDelete(row) {
+  const content = row.querySelector('.history-row-content');
+  let startX = 0;
+  let startY = 0;
+  let baseX = 0;
+  let currentX = 0;
+  let tracking = false;
+  let swiping = false;
+
+  content.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (openSwipeRow && openSwipeRow !== row) closeOpenSwipeRow();
+    tracking = true;
+    swiping = false;
+    startX = e.clientX;
+    startY = e.clientY;
+    baseX = row.classList.contains('is-open') ? -SWIPE_ACTION_WIDTH : 0;
+    currentX = baseX;
+  });
+
+  content.addEventListener('pointermove', (e) => {
+    if (!tracking) return;
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+    if (!swiping) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+        tracking = false; // vertical scroll wins
+        return;
+      }
+      if (Math.abs(dx) < 8) return;
+      swiping = true;
+      content.setPointerCapture?.(e.pointerId);
+    }
+    let x = baseX + dx;
+    if (x > 0) x = 0;
+    if (x < -SWIPE_ACTION_WIDTH) x = -SWIPE_ACTION_WIDTH + (x + SWIPE_ACTION_WIDTH) * 0.3; // rubber band
+    currentX = x;
+    setRowOffset(row, x, false);
+  });
+
+  const finish = () => {
+    if (!tracking) return;
+    tracking = false;
+    if (!swiping) {
+      // Plain tap on an open row closes it
+      if (row.classList.contains('is-open')) closeOpenSwipeRow();
+      return;
+    }
+    swiping = false;
+    if (currentX < -SWIPE_ACTION_WIDTH / 2) {
+      setRowOffset(row, -SWIPE_ACTION_WIDTH, true);
+      openSwipeRow = row;
+    } else {
+      setRowOffset(row, 0, true);
+      if (openSwipeRow === row) openSwipeRow = null;
+    }
+  };
+  content.addEventListener('pointerup', finish);
+  content.addEventListener('pointercancel', finish);
+}
+
+function deleteHistoryRow(row, entryId) {
+  openSwipeRow = null;
+  row.style.height = `${row.offsetHeight}px`;
+  void row.offsetHeight;
+  row.classList.add('is-deleting');
+  row.style.height = '0px';
+  setTimeout(() => {
+    state = deleteHistoryEntryFromState(state, entryId);
+    persist();
+    renderHistoryList();
+  }, 220);
+}
 
 function renderHistoryList() {
+  openSwipeRow = null;
   historyListEl.innerHTML = '';
   const q = normalizeName(historyQuery).toLowerCase();
 
@@ -616,27 +705,20 @@ function renderHistoryList() {
       info.appendChild(name);
       info.appendChild(store);
 
-      const addBtn = document.createElement('button');
-      addBtn.type = 'button';
-      addBtn.className = 'add-icon-btn';
-      addBtn.setAttribute('aria-label', `Add ${entry.name} to ${entry.store}`);
-      addBtn.innerHTML = PLUS_ICON_SVG;
+      const content = document.createElement('div');
+      content.className = 'history-row-content';
+      content.appendChild(info);
 
-      addBtn.addEventListener('click', () => {
-        const result = addItemToState(state, entry.store, entry.name);
-        state = result.state;
-        persist();
-        manuallyCollapsed.delete(entry.store);
-        addBtn.innerHTML = CHECK_ICON_SVG;
-        addBtn.classList.add('is-added');
-        setTimeout(() => {
-          addBtn.innerHTML = PLUS_ICON_SVG;
-          addBtn.classList.remove('is-added');
-        }, 1100);
-      });
+      const deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button';
+      deleteBtn.className = 'history-delete-btn';
+      deleteBtn.textContent = 'Delete';
+      deleteBtn.setAttribute('aria-label', `Delete ${entry.name} from history`);
+      deleteBtn.addEventListener('click', () => deleteHistoryRow(li, entry.id));
 
-      li.appendChild(info);
-      li.appendChild(addBtn);
+      li.appendChild(deleteBtn);
+      li.appendChild(content);
+      attachSwipeToDelete(li);
       ul.appendChild(li);
     }
 
@@ -702,6 +784,11 @@ historySearchClear.addEventListener('click', () => {
   renderHistoryList();
   historySearch.focus();
 });
+
+// Tapping anywhere outside an open History row closes it (like iOS)
+document.addEventListener('pointerdown', (e) => {
+  if (openSwipeRow && !openSwipeRow.contains(e.target)) closeOpenSwipeRow();
+}, true);
 
 updateStableHeight();
 syncEditingState();
