@@ -31,6 +31,7 @@ let activeInlineInput = null;
 // DOM references
 const viewCurrent = document.getElementById('view-current');
 const viewHistory = document.getElementById('view-history');
+const tabBar = document.getElementById('tab-bar');
 const tabCurrent = document.getElementById('tab-current');
 const tabHistory = document.getElementById('tab-history');
 const historySearch = document.getElementById('history-search');
@@ -222,30 +223,51 @@ function hideAutocompleteBar(expectedInput = null) {
 
 let autocompleteRafId = null;
 
-function updateKeyboardState() {
-  const vv = window.visualViewport;
-  const activeEl = document.activeElement;
-  const isEditing = Boolean(
-    activeEl &&
-      (activeEl.isContentEditable ||
-        activeEl.tagName === 'INPUT' ||
-        activeEl.tagName === 'TEXTAREA')
+function isEditableElement(el) {
+  return Boolean(
+    el &&
+      (el.isContentEditable ||
+        el.tagName === 'INPUT' ||
+        el.tagName === 'TEXTAREA')
   );
+}
+
+function syncTabBarPosition() {
+  if (!tabBar) return;
+  const vv = window.visualViewport;
+  const isEditing = isEditableElement(document.activeElement);
   const keyboardOpen = Boolean(vv && window.innerHeight - vv.height > 80);
-  document.body.classList.toggle('is-keyboard-open', keyboardOpen || (isEditing && window.matchMedia('(pointer: coarse)').matches));
+
+  if (isEditing && keyboardOpen && vv) {
+    // Keep the tab bar strictly behind the keyboard if iOS pans the visual
+    // viewport down to reveal a lower input, without hiding/unmounting it.
+    const overlap = Math.ceil(vv.offsetTop + vv.height - tabBar.offsetTop);
+    tabBar.style.transform = overlap > 0 ? `translate3d(0, ${overlap}px, 0)` : '';
+    return;
+  }
+
+  if (tabBar.style.transform) {
+    tabBar.style.transform = '';
+  }
+
+  // Immediately clear any visual-viewport scroll offset on blur while the
+  // keyboard is still descending so the tab bar stays steadily behind it.
+  if (!isEditing && (window.scrollY > 0 || (vv && vv.offsetTop > 0))) {
+    window.scrollTo(0, 0);
+  }
 }
 
 function schedulePositionAutocompleteBar() {
   if (autocompleteRafId !== null) return;
   autocompleteRafId = requestAnimationFrame(() => {
     autocompleteRafId = null;
-    updateKeyboardState();
+    syncTabBarPosition();
     positionAutocompleteBar();
   });
 }
 
 function positionAutocompleteBar() {
-  updateKeyboardState();
+  syncTabBarPosition();
   if (autocompleteBar.classList.contains('hidden')) return;
   if (window.visualViewport) {
     const vv = window.visualViewport;
