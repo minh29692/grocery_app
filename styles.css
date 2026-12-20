@@ -48,8 +48,17 @@ input {
 }
 
 .app-shell {
+  /* Anchored to the top with a stable full-screen height (set from JS as
+     --app-height) rather than bottom: 0. In iOS standalone PWAs the layout
+     viewport shrinks when the keyboard opens; with bottom: 0 the tab bar would
+     ride up above the keyboard. With a fixed height it stays at the bottom of
+     the screen and the keyboard simply covers it, like a native app. */
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100vh;
+  height: var(--app-height, 100lvh);
   max-width: 640px;
   margin: 0 auto;
   display: flex;

@@ -232,15 +232,59 @@ function isEditableElement(el) {
   );
 }
 
+// --- Stable app height (iOS standalone PWA keyboard fix) -------------------
+// On iOS standalone PWAs the layout viewport (window.innerHeight, 100dvh)
+// shrinks when the keyboard opens — and sometimes stays shrunk after it closes.
+// We pin the app shell to the largest full-screen height seen for the current
+// orientation so the tab bar stays at the physical bottom of the screen, under
+// the keyboard, instead of riding up on top of it.
+const isTouchDevice = window.matchMedia('(pointer: coarse)').matches;
+const appShell = document.getElementById('app');
+const mainContent = document.getElementById('main-content');
+let stableHeight = window.innerHeight;
+let stableWidth = window.innerWidth;
+
+function updateAppHeight() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  if (!isTouchDevice || w !== stableWidth) {
+    // Desktop resize or orientation change: accept the new size as-is.
+    stableWidth = w;
+    stableHeight = h;
+  } else if (h > stableHeight) {
+    stableHeight = h;
+  }
+  // Never shrink on touch devices for the same width: a smaller height there
+  // is the keyboard (or the iOS stuck-viewport bug), not a real resize.
+  document.documentElement.style.setProperty('--app-height', `${stableHeight}px`);
+}
+
+function isKeyboardOpen() {
+  const vv = window.visualViewport;
+  return Boolean(vv && stableHeight - vv.height > 80);
+}
+
+// Force WebKit to re-measure the viewport if it stays shrunk after the keyboard
+// closes (https://dev.to/cederhook/fixing-the-ios-standalone-pwa-keyboard-bug-that-shrinks-your-viewport-for-good-63d)
+function healViewport() {
+  if (!isTouchDevice || isEditableElement(document.activeElement)) return;
+  if (stableHeight - window.innerHeight <= 4) return;
+  const scrollTop = mainContent ? mainContent.scrollTop : 0;
+  appShell.style.display = 'none';
+  void appShell.offsetHeight; // synchronous reflow, no paint in between
+  appShell.style.display = '';
+  if (mainContent) mainContent.scrollTop = scrollTop;
+}
+
 function syncTabBarPosition() {
   if (!tabBar) return;
   const vv = window.visualViewport;
   const isEditing = isEditableElement(document.activeElement);
-  const keyboardOpen = Boolean(vv && window.innerHeight - vv.height > 80);
 
-  if (isEditing && keyboardOpen && vv) {
-    // Keep the tab bar strictly behind the keyboard if iOS pans the visual
-    // viewport down to reveal a lower input, without hiding/unmounting it.
+  if (isEditing && vv && isKeyboardOpen()) {
+    // Tab bar normally sits under the keyboard already. If iOS pans the visual
+    // viewport down to reveal a low input, push the bar down by the overlap so
+    // it never peeks out above the keyboard.
     const overlap = Math.ceil(vv.offsetTop + vv.height - tabBar.offsetTop);
     tabBar.style.transform = overlap > 0 ? `translate3d(0, ${overlap}px, 0)` : '';
     return;
@@ -250,8 +294,7 @@ function syncTabBarPosition() {
     tabBar.style.transform = '';
   }
 
-  // Immediately clear any visual-viewport scroll offset on blur while the
-  // keyboard is still descending so the tab bar stays steadily behind it.
+  // Clear any leftover visual-viewport pan once editing ends.
   if (!isEditing && (window.scrollY > 0 || (vv && vv.offsetTop > 0))) {
     window.scrollTo(0, 0);
   }
@@ -261,6 +304,7 @@ function schedulePositionAutocompleteBar() {
   if (autocompleteRafId !== null) return;
   autocompleteRafId = requestAnimationFrame(() => {
     autocompleteRafId = null;
+    updateAppHeight();
     syncTabBarPosition();
     positionAutocompleteBar();
   });
@@ -269,17 +313,14 @@ function schedulePositionAutocompleteBar() {
 function positionAutocompleteBar() {
   syncTabBarPosition();
   if (autocompleteBar.classList.contains('hidden')) return;
-  if (window.visualViewport) {
+  if (window.visualViewport && isKeyboardOpen()) {
     const vv = window.visualViewport;
-    const keyboardOpen = window.innerHeight - vv.height > 80;
-    if (keyboardOpen) {
-      const barHeight = autocompleteBar.offsetHeight || 44;
-      const y = Math.max(0, Math.round(vv.offsetTop + vv.height - barHeight));
-      autocompleteBar.style.top = '0px';
-      autocompleteBar.style.bottom = 'auto';
-      autocompleteBar.style.transform = `translate3d(0, ${y}px, 0)`;
-      return;
-    }
+    const barHeight = autocompleteBar.offsetHeight || 44;
+    const y = Math.max(0, Math.round(vv.offsetTop + vv.height - barHeight));
+    autocompleteBar.style.top = '0px';
+    autocompleteBar.style.bottom = 'auto';
+    autocompleteBar.style.transform = `translate3d(0, ${y}px, 0)`;
+    return;
   }
   autocompleteBar.style.top = 'auto';
   autocompleteBar.style.bottom = 'calc(var(--tab-bar-height) + var(--safe-bottom))';
@@ -668,13 +709,20 @@ historySearchClear.addEventListener('click', () => {
   historySearch.focus();
 });
 
+updateAppHeight();
 if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', schedulePositionAutocompleteBar);
   window.visualViewport.addEventListener('scroll', schedulePositionAutocompleteBar);
 }
+window.addEventListener('resize', schedulePositionAutocompleteBar);
+window.addEventListener('orientationchange', () => setTimeout(schedulePositionAutocompleteBar, 300));
 window.addEventListener('scroll', schedulePositionAutocompleteBar, { passive: true });
 document.addEventListener('focusin', schedulePositionAutocompleteBar);
-document.addEventListener('focusout', schedulePositionAutocompleteBar);
+document.addEventListener('focusout', () => {
+  schedulePositionAutocompleteBar();
+  // After the keyboard has finished closing, undo any stuck viewport shrink.
+  setTimeout(healViewport, 400);
+});
 
 // Re-prune 24h completed items & 6-month history when returning to app
 document.addEventListener('visibilitychange', () => {
