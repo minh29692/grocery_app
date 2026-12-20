@@ -28,4 +28,29 @@ A lightweight, offline-first Progressive Web App (PWA) for managing everyday sho
 
 ## Getting Started
 
-> Project setup is in progress. See [VISION.md](./VISION.md) for product goals and design principles.
+This app is a zero-build, static Progressive Web App (vanilla ES Modules + CSS + Service Worker).
+
+### Run Locally
+
+Serve the project directory with any static HTTP server (required for ES Modules and Service Worker registration):
+
+```bash
+python3 -m http.server 8080
+```
+
+Then open `http://localhost:8080` in your browser.
+
+### Run Screenshot & E2E Tests
+
+Runs a zero-dependency Python + headless Chrome (CDP) suite covering empty state, 24-hour completed pruning, 30-day `Xd ago` hints, inline autocomplete, 6-month history pruning, and store filtering, saving mobile (`390×844 @2x`) screenshots to `tests/screenshots/`:
+
+```bash
+python3 tests/screenshot_test.py
+```
+
+### Install as a PWA / Deploy
+
+- Host directly on **GitHub Pages**, Cloudflare Pages, or Netlify with no build step.
+- On iOS Safari: tap **Share → Add to Home Screen** for the full standalone OLED dark-mode experience.
+
+See [VISION.md](./VISION.md) for product goals and [DESIGN.md](./DESIGN.md) for UI mockups and data specs.

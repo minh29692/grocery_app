@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Grocery List" />
+  <meta name="description" content="Offline-first, localStorage-only Grocery List PWA styled after iOS Reminders dark mode." />
+  <title>Grocery List</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <main class="main-content" id="main-content">
+      <!-- Current List Tab -->
+      <section id="view-current" class="tab-view" aria-label="Current Grocery List"></section>
+
+      <!-- Purchase History Tab -->
+      <section id="view-history" class="tab-view hidden" aria-label="Purchase History">
+        <div class="history-controls">
+          <div class="search-bar">
+            <svg class="search-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.75" />
+              <path d="M13.5 13.5L17.5 17.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+            </svg>
+            <input
+              id="history-search"
+              class="search-input"
+              type="search"
+              placeholder="Search"
+              autocomplete="off"
+              autocorrect="off"
+              spellcheck="false"
+              aria-label="Search purchase history"
+            />
+            <button id="history-search-clear" class="search-clear hidden" type="button" aria-label="Clear search">
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <circle cx="8" cy="8" r="7" fill="currentColor" />
+                <path d="M5.5 5.5L10.5 10.5M10.5 5.5L5.5 10.5" stroke="#000" stroke-width="1.5" stroke-linecap="round" />
+              </svg>
+            </button>
+          </div>
+          <div id="history-filters" class="filter-chips" role="tablist" aria-label="Filter history by store"></div>
+        </div>
+        <div id="history-list" class="history-list"></div>
+      </section>
+    </main>
+
+    <!-- QuickType-style Autocomplete Accessory Bar -->
+    <div id="autocomplete-bar" class="autocomplete-bar hidden" role="toolbar" aria-label="Item suggestions">
+      <div id="autocomplete-suggestions" class="autocomplete-suggestions"></div>
+      <button id="autocomplete-done" class="autocomplete-done" type="button">Done</button>
+    </div>
+
+    <!-- Bottom 2-Tab Navigation Bar -->
+    <nav id="tab-bar" class="tab-bar" role="tablist" aria-label="Primary navigation">
+      <button
+        id="tab-current"
+        class="tab-button active"
+        type="button"
+        role="tab"
+        aria-selected="true"
+        aria-controls="view-current"
+      >
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="4.5" cy="7" r="2" stroke="currentColor" stroke-width="1.75" />
+          <path d="M9.5 7H20.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+          <circle cx="4.5" cy="12" r="2" stroke="currentColor" stroke-width="1.75" />
+          <path d="M9.5 12H20.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+          <circle cx="4.5" cy="17" r="2" stroke="currentColor" stroke-width="1.75" />
+          <path d="M9.5 17H20.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+        </svg>
+        <span class="tab-label">Current List</span>
+      </button>
+      <button
+        id="tab-history"
+        class="tab-button"
+        type="button"
+        role="tab"
+        aria-selected="false"
+        aria-controls="view-history"
+      >
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.75" />
+          <path d="M12 7.5V12.25L15.25 14" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span class="tab-label">History</span>
+      </button>
+    </nav>
+  </div>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,590 @@
+import { STORES } from './stores.js';
+import {
+  loadState,
+  saveState,
+  addItemToState,
+  toggleItemInState,
+  updateItemNameInState,
+  getRecentPurchaseLabel,
+  getAutocompleteSuggestions,
+  groupHistoryByPeriod,
+  formatShortDate,
+  normalizeName,
+} from './storage.js';
+
+let state = loadState();
+let activeTab = 'current'; // 'current' | 'history'
+let historyQuery = '';
+let historyStoreFilter = 'All';
+
+// Track manually collapsed/expanded stores during the session
+const manuallyCollapsed = new Set();
+const temporarilyExpanded = new Set();
+
+// Track active inline-add input for autocomplete bar
+let activeInlineStore = null;
+let activeInlineInput = null;
+
+// DOM references
+const viewCurrent = document.getElementById('view-current');
+const viewHistory = document.getElementById('view-history');
+const tabCurrent = document.getElementById('tab-current');
+const tabHistory = document.getElementById('tab-history');
+const historySearch = document.getElementById('history-search');
+const historySearchClear = document.getElementById('history-search-clear');
+const historyFilters = document.getElementById('history-filters');
+const historyListEl = document.getElementById('history-list');
+const autocompleteBar = document.getElementById('autocomplete-bar');
+const autocompleteSuggestionsEl = document.getElementById('autocomplete-suggestions');
+const autocompleteDoneBtn = document.getElementById('autocomplete-done');
+
+function persist() {
+  state = saveState(state);
+}
+
+function getItemsByStore(store) {
+  return state.currentList.filter((item) => item.store === store);
+}
+
+function isStoreExpanded(store, itemCount) {
+  if (itemCount === 0) {
+    return temporarilyExpanded.has(store);
+  }
+  return !manuallyCollapsed.has(store);
+}
+
+function createChevronSVG() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('class', 'store-chevron');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', 'M3.5 6L8 10.5L12.5 6');
+  path.setAttribute('stroke', 'currentColor');
+  path.setAttribute('stroke-width', '1.75');
+  path.setAttribute('stroke-linecap', 'round');
+  path.setAttribute('stroke-linejoin', 'round');
+
+  svg.appendChild(path);
+  return svg;
+}
+
+function createCheckSVG() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('class', 'checkbox-check');
+  svg.setAttribute('viewBox', '0 0 14 14');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', 'M2.75 7.25L5.75 10.25L11.25 4');
+  path.setAttribute('stroke', 'currentColor');
+  path.setAttribute('stroke-width', '2');
+  path.setAttribute('stroke-linecap', 'round');
+  path.setAttribute('stroke-linejoin', 'round');
+
+  svg.appendChild(path);
+  return svg;
+}
+
+function focusInlineAdd(store) {
+  const input = viewCurrent.querySelector(`.inline-add-input[data-store="${CSS.escape(store)}"]`);
+  if (input) {
+    input.focus();
+  }
+}
+
+function commitInlineAdd(store, inputEl, { keepFocus = false } = {}) {
+  if (!inputEl || inputEl.dataset.committed === 'true') return false;
+  const raw = inputEl.value;
+  const trimmed = normalizeName(raw);
+
+  if (trimmed) {
+    inputEl.dataset.committed = 'true';
+    inputEl.value = '';
+    const result = addItemToState(state, store, trimmed);
+    state = result.state;
+    persist();
+    temporarilyExpanded.delete(store);
+    manuallyCollapsed.delete(store);
+    renderCurrentList();
+    if (keepFocus) {
+      focusInlineAdd(store);
+    } else {
+      hideAutocompleteBar(inputEl);
+    }
+    return true;
+  }
+
+  // Empty input: if store has no items, collapse back to muted gray
+  if (!keepFocus) {
+    inputEl.dataset.committed = 'true';
+    if (getItemsByStore(store).length === 0) {
+      temporarilyExpanded.delete(store);
+      renderCurrentList();
+    }
+    hideAutocompleteBar(inputEl);
+  }
+  return false;
+}
+
+function updateAutocompleteBar() {
+  if (!activeInlineInput || !activeInlineStore || activeTab !== 'current') {
+    hideAutocompleteBar();
+    return;
+  }
+
+  const query = activeInlineInput.value;
+  const suggestions = getAutocompleteSuggestions(query, activeInlineStore, state.history, 5);
+
+  autocompleteSuggestionsEl.innerHTML = '';
+  for (const suggestion of suggestions) {
+    const pill = document.createElement('button');
+    pill.type = 'button';
+    pill.className = 'suggestion-pill';
+    pill.textContent = suggestion.name;
+    // Prevent blur before click commits the suggestion
+    pill.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (!activeInlineStore) return;
+      const store = activeInlineStore;
+      if (activeInlineInput) {
+        activeInlineInput.dataset.committed = 'true';
+        activeInlineInput.value = '';
+      }
+      const result = addItemToState(state, store, suggestion.name);
+      state = result.state;
+      persist();
+      temporarilyExpanded.delete(store);
+      manuallyCollapsed.delete(store);
+      renderCurrentList();
+      focusInlineAdd(store);
+    });
+    autocompleteSuggestionsEl.appendChild(pill);
+  }
+
+  autocompleteBar.classList.remove('hidden');
+  positionAutocompleteBar();
+}
+
+function hideAutocompleteBar(expectedInput = null) {
+  if (expectedInput && activeInlineInput && activeInlineInput !== expectedInput) {
+    return;
+  }
+  activeInlineStore = null;
+  activeInlineInput = null;
+  autocompleteBar.classList.add('hidden');
+  autocompleteSuggestionsEl.innerHTML = '';
+}
+
+function positionAutocompleteBar() {
+  if (autocompleteBar.classList.contains('hidden')) return;
+  if (window.visualViewport) {
+    const vv = window.visualViewport;
+    const keyboardHeight = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+    if (keyboardHeight > 80) {
+      autocompleteBar.style.bottom = `${keyboardHeight}px`;
+      return;
+    }
+  }
+  autocompleteBar.style.bottom = 'calc(var(--tab-bar-height) + var(--safe-bottom))';
+}
+
+function startInlineEditItem(item, rowEl) {
+  if (item.completedAt) return;
+  const contentEl = rowEl.querySelector('.item-content');
+  if (!contentEl) return;
+
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'item-edit-input';
+  input.value = item.name;
+  input.setAttribute('aria-label', `Edit ${item.name}`);
+
+  let committed = false;
+  const finish = () => {
+    if (committed) return;
+    committed = true;
+    state = updateItemNameInState(state, item.id, input.value);
+    persist();
+    renderCurrentList();
+  };
+
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      finish();
+    } else if (e.key === 'Escape') {
+      committed = true;
+      renderCurrentList();
+    }
+  });
+  input.addEventListener('blur', finish);
+
+  contentEl.innerHTML = '';
+  contentEl.appendChild(input);
+  input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
+}
+
+function renderCurrentList() {
+  viewCurrent.innerHTML = '';
+
+  for (const store of STORES) {
+    const items = getItemsByStore(store);
+    const isEmpty = items.length === 0;
+    const expanded = isStoreExpanded(store, items.length);
+
+    const section = document.createElement('section');
+    section.className = 'store-section';
+    section.dataset.store = store;
+    if (isEmpty && !expanded) section.classList.add('is-empty');
+    if (!expanded) section.classList.add('is-collapsed');
+
+    const header = document.createElement('button');
+    header.type = 'button';
+    header.className = 'store-header';
+    header.setAttribute('aria-expanded', String(expanded));
+
+    const title = document.createElement('span');
+    title.className = 'store-title';
+    title.textContent = store;
+
+    header.appendChild(title);
+    header.appendChild(createChevronSVG());
+
+    header.addEventListener('click', () => {
+      if (isEmpty) {
+        if (temporarilyExpanded.has(store)) {
+          temporarilyExpanded.delete(store);
+          renderCurrentList();
+        } else {
+          // One tap on greyed-out store expands & immediately focuses inline input
+          temporarilyExpanded.add(store);
+          renderCurrentList();
+          focusInlineAdd(store);
+        }
+        return;
+      }
+
+      if (manuallyCollapsed.has(store)) {
+        manuallyCollapsed.delete(store);
+      } else {
+        manuallyCollapsed.add(store);
+      }
+      renderCurrentList();
+    });
+
+    section.appendChild(header);
+
+    const list = document.createElement('ul');
+    list.className = 'store-items';
+
+    for (const item of items) {
+      const li = document.createElement('li');
+      li.className = 'item-row';
+      if (item.completedAt) li.classList.add('is-completed');
+
+      const checkboxBtn = document.createElement('button');
+      checkboxBtn.type = 'button';
+      checkboxBtn.className = 'checkbox-btn';
+      checkboxBtn.setAttribute('role', 'checkbox');
+      checkboxBtn.setAttribute('aria-checked', String(Boolean(item.completedAt)));
+      checkboxBtn.setAttribute('aria-label', item.completedAt ? `Uncheck ${item.name}` : `Mark ${item.name} purchased`);
+
+      const circle = document.createElement('span');
+      circle.className = 'checkbox-circle';
+      circle.appendChild(createCheckSVG());
+      checkboxBtn.appendChild(circle);
+
+      checkboxBtn.addEventListener('click', () => {
+        state = toggleItemInState(state, item.id);
+        persist();
+        renderCurrentList();
+        if (activeTab === 'history') renderHistory();
+      });
+
+      const content = document.createElement('div');
+      content.className = 'item-content';
+
+      const label = document.createElement('span');
+      label.className = 'item-label';
+      label.textContent = item.name;
+      if (!item.completedAt) {
+        label.addEventListener('click', () => startInlineEditItem(item, li));
+      }
+      content.appendChild(label);
+
+      // Show "Xd ago" next to active items purchased within the last 30 days
+      if (!item.completedAt) {
+        const recency = getRecentPurchaseLabel(item.name, state.history, item.historyEntryId);
+        if (recency) {
+          const hint = document.createElement('span');
+          hint.className = 'item-recency';
+          hint.textContent = recency;
+          content.appendChild(hint);
+        }
+      }
+
+      li.appendChild(checkboxBtn);
+      li.appendChild(content);
+      list.appendChild(li);
+    }
+
+    // Dotted empty circle inline add row (no placeholder text, iOS Reminders style)
+    const addLi = document.createElement('li');
+    addLi.className = 'inline-add-row';
+
+    const dotted = document.createElement('span');
+    dotted.className = 'dotted-circle';
+    dotted.setAttribute('aria-hidden', 'true');
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'inline-add-input';
+    input.dataset.store = store;
+    input.setAttribute('aria-label', `Add item to ${store}`);
+    input.autocomplete = 'off';
+    input.enterKeyHint = 'done';
+
+    addLi.addEventListener('click', (e) => {
+      if (e.target !== input) input.focus();
+    });
+
+    input.addEventListener('focus', () => {
+      activeInlineStore = store;
+      activeInlineInput = input;
+      updateAutocompleteBar();
+    });
+
+    input.addEventListener('input', () => {
+      updateAutocompleteBar();
+    });
+
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commitInlineAdd(store, input, { keepFocus: true });
+      } else if (e.key === 'Escape') {
+        input.value = '';
+        input.blur();
+      }
+    });
+
+    input.addEventListener('blur', () => {
+      // Delay slightly so pointerdown on suggestion pill or Done button runs cleanly
+      setTimeout(() => {
+        if (!input.isConnected || input.dataset.committed === 'true') return;
+        if (document.activeElement === input) return;
+        commitInlineAdd(store, input, { keepFocus: false });
+      }, 0);
+    });
+
+    addLi.appendChild(dotted);
+    addLi.appendChild(input);
+    list.appendChild(addLi);
+
+    section.appendChild(list);
+    viewCurrent.appendChild(section);
+  }
+}
+
+function renderHistoryFilters() {
+  historyFilters.innerHTML = '';
+  const options = ['All', ...STORES];
+
+  for (const option of options) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'filter-chip';
+    if (historyStoreFilter === option) chip.classList.add('active');
+    chip.setAttribute('role', 'tab');
+    chip.setAttribute('aria-selected', String(historyStoreFilter === option));
+    chip.textContent = option;
+
+    chip.addEventListener('click', () => {
+      historyStoreFilter = option;
+      renderHistoryFilters();
+      renderHistoryList();
+    });
+
+    historyFilters.appendChild(chip);
+  }
+}
+
+function renderHistoryList() {
+  historyListEl.innerHTML = '';
+  const q = normalizeName(historyQuery).toLowerCase();
+
+  const filtered = state.history.filter((entry) => {
+    if (historyStoreFilter !== 'All' && entry.store !== historyStoreFilter) {
+      return false;
+    }
+    if (q && !entry.name.toLowerCase().includes(q) && !entry.store.toLowerCase().includes(q)) {
+      return false;
+    }
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent =
+      state.history.length === 0
+        ? 'No purchase history yet.'
+        : 'No matching past purchases.';
+    historyListEl.appendChild(empty);
+    return;
+  }
+
+  const groups = groupHistoryByPeriod(filtered);
+  for (const group of groups) {
+    const groupEl = document.createElement('div');
+    groupEl.className = 'history-group';
+
+    const title = document.createElement('h2');
+    title.className = 'history-group-title';
+    title.textContent = group.label;
+    groupEl.appendChild(title);
+
+    const ul = document.createElement('ul');
+    ul.className = 'history-items';
+
+    for (const entry of group.items) {
+      const li = document.createElement('li');
+      li.className = 'history-row';
+
+      const info = document.createElement('div');
+      info.className = 'history-item-info';
+
+      const name = document.createElement('div');
+      name.className = 'history-item-name';
+      name.textContent = entry.name;
+
+      const meta = document.createElement('div');
+      meta.className = 'history-item-meta';
+      meta.textContent = `${entry.store} · ${formatShortDate(entry.purchasedAt)}`;
+
+      info.appendChild(name);
+      info.appendChild(meta);
+
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'add-pill-btn';
+      addBtn.textContent = '+ Add';
+      addBtn.setAttribute('aria-label', `Add ${entry.name} to ${entry.store}`);
+
+      addBtn.addEventListener('click', () => {
+        const result = addItemToState(state, entry.store, entry.name);
+        state = result.state;
+        persist();
+        manuallyCollapsed.delete(entry.store);
+        addBtn.textContent = 'Added';
+        addBtn.classList.add('is-added');
+        setTimeout(() => {
+          addBtn.textContent = '+ Add';
+          addBtn.classList.remove('is-added');
+        }, 1100);
+      });
+
+      li.appendChild(info);
+      li.appendChild(addBtn);
+      ul.appendChild(li);
+    }
+
+    groupEl.appendChild(ul);
+    historyListEl.appendChild(groupEl);
+  }
+}
+
+function renderHistory() {
+  renderHistoryFilters();
+  renderHistoryList();
+}
+
+function switchTab(nextTab) {
+  if (activeTab === nextTab) return;
+  activeTab = nextTab;
+
+  // Refresh pruned state (24h completed items & 6-month history) on tab switch
+  state = loadState();
+  hideAutocompleteBar();
+
+  const isCurrent = activeTab === 'current';
+  viewCurrent.classList.toggle('hidden', !isCurrent);
+  viewHistory.classList.toggle('hidden', isCurrent);
+
+  tabCurrent.classList.toggle('active', isCurrent);
+  tabCurrent.setAttribute('aria-selected', String(isCurrent));
+  tabHistory.classList.toggle('active', !isCurrent);
+  tabHistory.setAttribute('aria-selected', String(!isCurrent));
+
+  if (isCurrent) {
+    renderCurrentList();
+  } else {
+    renderHistory();
+  }
+}
+
+// Wire up global controls
+tabCurrent.addEventListener('click', () => switchTab('current'));
+tabHistory.addEventListener('click', () => switchTab('history'));
+
+autocompleteDoneBtn.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (activeInlineStore && activeInlineInput) {
+    const store = activeInlineStore;
+    const input = activeInlineInput;
+    commitInlineAdd(store, input, { keepFocus: false });
+    input.blur();
+  } else {
+    hideAutocompleteBar();
+  }
+});
+
+historySearch.addEventListener('input', () => {
+  historyQuery = historySearch.value;
+  historySearchClear.classList.toggle('hidden', !historyQuery);
+  renderHistoryList();
+});
+
+historySearchClear.addEventListener('click', () => {
+  historyQuery = '';
+  historySearch.value = '';
+  historySearchClear.classList.add('hidden');
+  renderHistoryList();
+  historySearch.focus();
+});
+
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', positionAutocompleteBar);
+  window.visualViewport.addEventListener('scroll', positionAutocompleteBar);
+}
+
+// Re-prune 24h completed items & 6-month history when returning to app
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    state = loadState();
+    if (activeTab === 'current') {
+      renderCurrentList();
+    } else {
+      renderHistory();
+    }
+  }
+});
+
+// Register Service Worker for offline PWA support
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {
+      // Service worker registration failed (e.g. unsupported context)
+    });
+  });
+}
+
+// Initial render
+renderCurrentList();
