@@ -222,15 +222,30 @@ function hideAutocompleteBar(expectedInput = null) {
 
 let autocompleteRafId = null;
 
+function updateKeyboardState() {
+  const vv = window.visualViewport;
+  const activeEl = document.activeElement;
+  const isEditing = Boolean(
+    activeEl &&
+      (activeEl.isContentEditable ||
+        activeEl.tagName === 'INPUT' ||
+        activeEl.tagName === 'TEXTAREA')
+  );
+  const keyboardOpen = Boolean(vv && window.innerHeight - vv.height > 80);
+  document.body.classList.toggle('is-keyboard-open', keyboardOpen || (isEditing && window.matchMedia('(pointer: coarse)').matches));
+}
+
 function schedulePositionAutocompleteBar() {
   if (autocompleteRafId !== null) return;
   autocompleteRafId = requestAnimationFrame(() => {
     autocompleteRafId = null;
+    updateKeyboardState();
     positionAutocompleteBar();
   });
 }
 
 function positionAutocompleteBar() {
+  updateKeyboardState();
   if (autocompleteBar.classList.contains('hidden')) return;
   if (window.visualViewport) {
     const vv = window.visualViewport;
@@ -636,6 +651,8 @@ if (window.visualViewport) {
   window.visualViewport.addEventListener('scroll', schedulePositionAutocompleteBar);
 }
 window.addEventListener('scroll', schedulePositionAutocompleteBar, { passive: true });
+document.addEventListener('focusin', schedulePositionAutocompleteBar);
+document.addEventListener('focusout', schedulePositionAutocompleteBar);
 
 // Re-prune 24h completed items & 6-month history when returning to app
 document.addEventListener('visibilitychange', () => {
