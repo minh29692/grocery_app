@@ -549,7 +549,8 @@ input {
 }
 
 .app-version {
-  padding: 24px 16px 8px;
+  /* Sits in the sticky History header, right under the filter chips */
+  padding: 8px 0 0;
   text-align: center;
   color: var(--text-muted);
   font-size: 12px;
