@@ -512,6 +512,24 @@ def run_tests():
         assert "Jasmine Rice" not in after_delete[1], f"Deleted entry still stored: {after_delete[1]}"
         assert "Avocados" in after_delete[0], "Other entries should remain"
 
+        # Deleting a recently checked-off purchase also removes its crossed-out row from the main list
+        cdp.evaluate(
+            """
+            (() => {
+              const row = Array.from(document.querySelectorAll('.history-row'))
+                .find(r => r.querySelector('.history-item-name').textContent === 'Eggs');
+              row.classList.add('is-open');
+              row.querySelector('.history-delete-btn').click();
+              return true;
+            })()
+            """
+        )
+        time.sleep(0.5)
+        eggs_left = cdp.evaluate(
+            "JSON.parse(localStorage.getItem('grocery_current_list')).filter(i => i.name === 'Eggs').length"
+        )
+        assert eggs_left == 0, "Deleting a history entry should remove its linked crossed-out item"
+
         # ------------------------------------------------------------------
         # 5. History tab filtered by store
         # ------------------------------------------------------------------

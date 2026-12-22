@@ -184,10 +184,9 @@ export function updateItemNameInState(state, itemId, rawName) {
 }
 
 export function deleteHistoryEntryFromState(state, entryId) {
+  // Deleting the purchase also removes the crossed-out (24h grace) item it came from.
   return {
-    currentList: state.currentList.map((item) =>
-      item.historyEntryId === entryId ? { ...item, historyEntryId: null } : item
-    ),
+    currentList: state.currentList.filter((item) => item.historyEntryId !== entryId),
     history: state.history.filter((entry) => entry.id !== entryId),
   };
 }
